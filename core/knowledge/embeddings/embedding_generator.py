@@ -14,9 +14,11 @@ class EmbeddingGenerator:
 
     def _init_model(self):
         try:
+            import torch  # type: ignore
             from sentence_transformers import SentenceTransformer  # type: ignore
 
-            self._model = SentenceTransformer(self.model_name)
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+            self._model = SentenceTransformer(self.model_name, device=device)
         except Exception as exc:
             print(
                 f"[EmbeddingGenerator] Notice: sentence-transformers lightweight mode ({exc}). Using TF-IDF/Hash embedding fallback."

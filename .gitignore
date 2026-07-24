@@ -71,3 +71,8 @@ tests_tmp_cache/
 
 # Local activation environment
 Activate.ps1/
+
+# Generated ingestion metadata
+data/ingestion_report.json
+data/ingestion_state.json
+data/security_examples_manifest.json
