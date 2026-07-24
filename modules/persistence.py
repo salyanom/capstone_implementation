@@ -9,8 +9,6 @@ class PersistenceModule:
     _instance: Optional["PersistenceModule"] = None
 
     def __init__(self, db_path: Optional[str] = None):
-        # db_path override is handled implicitly or can be passed to pool if really needed,
-        # but the core handles it automatically.
         self._repo = PersistenceRepository.get_instance()
 
     @classmethod
@@ -34,14 +32,20 @@ class PersistenceModule:
     def log_scan_message(self, scan_id: int, message: str, level: str = "INFO") -> None:
         return self._repo.log_scan_message(scan_id, message, level)
 
-    def save_chat_message(self, project_id: int, question: str, answer: str, context: Optional[List[Dict[str, Any]]] = None) -> None:
+    def get_scan_logs(self, scan_id: int) -> List[Dict[str, Any]]:
+        return self._repo.get_scan_logs(scan_id)
+
+    def list_projects(self) -> List[Dict[str, Any]]:
+        return self._repo.list_projects()
+
+    def list_scan_history(self, project_id: Optional[int] = None) -> List[Dict[str, Any]]:
+        return self._repo.list_scan_history(project_id)
+
+    def get_scan_vulnerabilities(self, scan_id: int) -> List[Dict[str, Any]]:
+        return self._repo.get_scan_vulnerabilities(scan_id)
+
+    def save_chat_message(self, project_id: int, question: str, answer: str, context: Optional[Dict[str, Any]] = None) -> int:
         return self._repo.save_chat_message(project_id, question, answer, context)
 
-    def list_scan_history(self, project_id: int, limit: int = 50) -> List[Dict[str, Any]]:
-        return self._repo.list_scan_history(project_id, limit)
-
-    def get_vulnerabilities_for_scan(self, scan_id: int) -> List[Dict[str, Any]]:
-        return self._repo.get_vulnerabilities_for_scan(scan_id)
-
-    def get_chat_history(self, project_id: int, limit: int = 20) -> List[Tuple[str, str]]:
+    def get_chat_history(self, project_id: int, limit: int = 50) -> List[Dict[str, Any]]:
         return self._repo.get_chat_history(project_id, limit)

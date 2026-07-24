@@ -67,18 +67,18 @@ class PersistenceRepository:
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                         (
                             scan_id,
-                            f.get("file_path", ""),
-                            f.get("function_name", ""),
-                            f.get("start_line", 0),
-                            f.get("end_line", 0),
-                            f.get("sink", ""),
-                            f.get("severity", "Info"),
-                            f.get("cwe", ""),
-                            f.get("cve", ""),
-                            f.get("cvss_score", 0.0),
+                            f.get("file_path", "unknown"),
+                            f.get("function_name", "unknown"),
+                            f.get("start_line", 1),
+                            f.get("end_line", 1),
+                            f.get("sink", "unknown"),
+                            f.get("severity", "High"),
+                            f.get("cwe", "Unknown"),
+                            f.get("cve", "Unknown"),
+                            float(f.get("cvss_score", 7.5)),
                             f.get("cvss_vector", ""),
-                            f.get("confidence", 0),
-                            json.dumps(f.get("explanation_json", {})),
+                            int(f.get("confidence", 65)),
+                            json.dumps(f.get("explanation_json", {}), ensure_ascii=False),
                             f.get("patch_diff", ""),
                             f.get("patched_snippet", ""),
                         ),
@@ -97,45 +97,77 @@ class PersistenceRepository:
                 )
                 conn.commit()
 
-    def save_chat_message(self, project_id: int, question: str, answer: str, context: Optional[List[Dict[str, Any]]] = None) -> None:
+    def get_scan_logs(self, scan_id: int) -> List[Dict[str, Any]]:
+        with self.pool.get_lock():
+            with self.pool.get_connection() as conn:
+                cur = conn.cursor()
+                cur.execute("SELECT * FROM scan_logs WHERE scan_id = ? ORDER BY id ASC", (scan_id,))
+                return [dict(row) for row in cur.fetchall()]
+
+    def list_projects(self) -> List[Dict[str, Any]]:
+        with self.pool.get_lock():
+            with self.pool.get_connection() as conn:
+                cur = conn.cursor()
+                cur.execute("SELECT * FROM projects ORDER BY last_scanned DESC")
+                return [dict(row) for row in cur.fetchall()]
+
+    def list_scan_history(self, project_id: Optional[int] = None) -> List[Dict[str, Any]]:
+        with self.pool.get_lock():
+            with self.pool.get_connection() as conn:
+                cur = conn.cursor()
+                if project_id is not None:
+                    cur.execute(
+                        """SELECT s.*, p.folder_path FROM scan_runs s
+                        JOIN projects p ON s.project_id = p.id
+                        WHERE s.project_id = ? ORDER BY s.timestamp DESC""",
+                        (project_id,),
+                    )
+                else:
+                    cur.execute(
+                        """SELECT s.*, p.folder_path FROM scan_runs s
+                        JOIN projects p ON s.project_id = p.id
+                        ORDER BY s.timestamp DESC"""
+                    )
+                return [dict(row) for row in cur.fetchall()]
+
+    def get_scan_vulnerabilities(self, scan_id: int) -> List[Dict[str, Any]]:
+        with self.pool.get_lock():
+            with self.pool.get_connection() as conn:
+                cur = conn.cursor()
+                cur.execute("SELECT * FROM vulnerabilities WHERE scan_id = ? ORDER BY cvss_score DESC, confidence DESC", (scan_id,))
+                results = []
+                for row in cur.fetchall():
+                    item = dict(row)
+                    try:
+                        item["explanation_json"] = json.loads(item["explanation_json"])
+                    except Exception:
+                        item["explanation_json"] = {}
+                    results.append(item)
+                return results
+
+    def save_chat_message(self, project_id: int, question: str, answer: str, context: Optional[Dict[str, Any]] = None) -> int:
         now = datetime.now().isoformat()
         with self.pool.get_lock():
             with self.pool.get_connection() as conn:
-                conn.execute(
+                cur = conn.cursor()
+                cur.execute(
                     "INSERT INTO chat_history (project_id, timestamp, question, answer, context_json) VALUES (?, ?, ?, ?, ?)",
-                    (project_id, now, question, answer, json.dumps(context or [])),
+                    (project_id, now, question, answer, json.dumps(context or {}, ensure_ascii=False)),
                 )
                 conn.commit()
+                return int(cur.lastrowid)
 
-    def list_scan_history(self, project_id: int, limit: int = 50) -> List[Dict[str, Any]]:
+    def get_chat_history(self, project_id: int, limit: int = 50) -> List[Dict[str, Any]]:
         with self.pool.get_lock():
             with self.pool.get_connection() as conn:
-                cur = conn.execute(
-                    "SELECT * FROM scan_runs WHERE project_id = ? ORDER BY timestamp DESC LIMIT ?",
-                    (project_id, limit),
-                )
-                return [dict(r) for r in cur.fetchall()]
-
-    def get_vulnerabilities_for_scan(self, scan_id: int) -> List[Dict[str, Any]]:
-        with self.pool.get_lock():
-            with self.pool.get_connection() as conn:
-                cur = conn.execute("SELECT * FROM vulnerabilities WHERE scan_id = ?", (scan_id,))
+                cur = conn.cursor()
+                cur.execute("SELECT * FROM chat_history WHERE project_id = ? ORDER BY id DESC LIMIT ?", (project_id, limit))
                 results = []
                 for row in cur.fetchall():
-                    d = dict(row)
-                    if "explanation_json" in d and d["explanation_json"]:
-                        try:
-                            d["explanation_json"] = json.loads(d["explanation_json"])
-                        except Exception:
-                            pass
-                    results.append(d)
-                return results
-
-    def get_chat_history(self, project_id: int, limit: int = 20) -> List[Tuple[str, str]]:
-        with self.pool.get_lock():
-            with self.pool.get_connection() as conn:
-                cur = conn.execute(
-                    "SELECT question, answer FROM chat_history WHERE project_id = ? ORDER BY timestamp ASC LIMIT ?",
-                    (project_id, limit),
-                )
-                return [(r["question"], r["answer"]) for r in cur.fetchall()]
+                    item = dict(row)
+                    try:
+                        item["context_json"] = json.loads(item.get("context_json") or "{}")
+                    except Exception:
+                        item["context_json"] = {}
+                    results.append(item)
+                return list(reversed(results))
