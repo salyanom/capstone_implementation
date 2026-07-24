@@ -1,7 +1,8 @@
 import unittest
 
-from plugins import get_plugin_registry
 from core.scanner.language_detector import LanguageDetector
+from plugins import get_plugin_registry
+
 
 class TestLanguageDetector(unittest.TestCase):
     def setUp(self):
@@ -17,6 +18,7 @@ class TestLanguageDetector(unittest.TestCase):
         lang_id, plugin = self.detector.detect("test.unknown_extension")
         self.assertEqual(lang_id, "unknown")
         self.assertIsNone(plugin)
+
 
 if __name__ == "__main__":
     unittest.main()

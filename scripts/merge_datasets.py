@@ -25,8 +25,8 @@ import argparse
 import json
 import os
 from collections import OrderedDict
-from typing import Any, Dict, Iterable, List, Tuple
-
+from collections.abc import Iterable
+from typing import Any
 
 ROOT = os.path.dirname(os.path.dirname(__file__))
 DEFAULT_INPUTS = [
@@ -50,7 +50,7 @@ def _normalize_text(value: Any) -> str:
     return text
 
 
-def _normalize_meta(meta: Any) -> Dict[str, Any]:
+def _normalize_meta(meta: Any) -> dict[str, Any]:
     if isinstance(meta, dict):
         return dict(meta)
     if meta is None:
@@ -69,7 +69,7 @@ def _source_kind(path: str) -> str:
     return os.path.splitext(base)[0]
 
 
-def _read_jsonl(path: str) -> Iterable[Dict[str, Any]]:
+def _read_jsonl(path: str) -> Iterable[dict[str, Any]]:
     with open(path, "r", encoding="utf-8") as handle:
         for line in handle:
             line = line.strip()
@@ -83,8 +83,10 @@ def _read_jsonl(path: str) -> Iterable[Dict[str, Any]]:
                 yield row
 
 
-def _merge_records(records: Iterable[Tuple[str, Dict[str, Any]]]) -> List[Dict[str, Any]]:
-    merged: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+def _merge_records(
+    records: Iterable[tuple[str, dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    merged: OrderedDict[str, dict[str, Any]] = OrderedDict()
 
     for path, row in records:
         prompt = _normalize_text(row.get("prompt"))
@@ -101,7 +103,9 @@ def _merge_records(records: Iterable[Tuple[str, Dict[str, Any]]]) -> List[Dict[s
         source_file = os.path.relpath(path, ROOT).replace("\\", "/")
         source_files.append(source_file)
 
-        meta["source_files"] = sorted({str(item) for item in source_files if str(item).strip()})
+        meta["source_files"] = sorted(
+            {str(item) for item in source_files if str(item).strip()}
+        )
         meta["source_kind"] = _source_kind(path)
         meta["normalized"] = True
 
@@ -129,14 +133,18 @@ def _merge_records(records: Iterable[Tuple[str, Dict[str, Any]]]) -> List[Dict[s
         current_sources = current.setdefault("meta", {}).setdefault("source_files", [])
         if source_file not in current_sources:
             current_sources.append(source_file)
-            current["meta"]["source_files"] = sorted({str(item) for item in current_sources if str(item).strip()})
+            current["meta"]["source_files"] = sorted(
+                {str(item) for item in current_sources if str(item).strip()}
+            )
 
         current_score = current.get("_score", 0)
         current_completion = current.get("completion", "")
-        if score > current_score or (score == current_score and len(completion) > len(current_completion)):
+        if score > current_score or (
+            score == current_score and len(completion) > len(current_completion)
+        ):
             merged[prompt] = candidate
 
-    output: List[Dict[str, Any]] = []
+    output: list[dict[str, Any]] = []
     for row in merged.values():
         row.pop("_score", None)
         output.append(row)
@@ -144,7 +152,9 @@ def _merge_records(records: Iterable[Tuple[str, Dict[str, Any]]]) -> List[Dict[s
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Normalize and merge dataset JSONL files.")
+    parser = argparse.ArgumentParser(
+        description="Normalize and merge dataset JSONL files."
+    )
     parser.add_argument(
         "--input",
         action="append",
@@ -163,7 +173,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    input_paths: List[str] = []
+    input_paths: list[str] = []
     for path in DEFAULT_INPUTS + (args.inputs or []):
         if not path:
             continue
@@ -173,14 +183,16 @@ def main() -> None:
     if not input_paths:
         raise SystemExit("No input dataset files were found.")
 
-    rows: List[Tuple[str, Dict[str, Any]]] = []
+    rows: list[tuple[str, dict[str, Any]]] = []
     for path in input_paths:
         for row in _read_jsonl(path):
             rows.append((path, row))
 
     merged_rows = _merge_records(rows)
     if args.require_completion:
-        merged_rows = [row for row in merged_rows if _normalize_text(row.get("completion"))]
+        merged_rows = [
+            row for row in merged_rows if _normalize_text(row.get("completion"))
+        ]
 
     output_path = args.output
     if not os.path.isabs(output_path):

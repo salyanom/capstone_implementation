@@ -1,5 +1,5 @@
 import json
-from typing import Any, Dict, Optional
+from typing import Any
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are an expert AI Secure Code Forensics engine powered by fine-tuned LoRA weights and RAG threat intelligence. "
@@ -9,8 +9,10 @@ DEFAULT_SYSTEM_PROMPT = (
     "'explanation' (string explaining root cause), 'attack_vector' (string explaining exploitation), and 'suggested_patch' (string)."
 )
 
+
 def _estimate_tokens(text: str) -> int:
     return len(text) // 4 + 1
+
 
 def _truncate_code(code: str, max_tokens: int) -> str:
     if _estimate_tokens(code) <= max_tokens:
@@ -19,13 +21,14 @@ def _truncate_code(code: str, max_tokens: int) -> str:
     half = max_chars // 2
     return code[:half] + "\n... [CODE TRUNCATED FOR TOKEN BUDGET] ...\n" + code[-half:]
 
+
 def build_verification_prompt(
-    ast_candidate: Dict[str, Any],
-    rag_context: Dict[str, Any],
+    ast_candidate: dict[str, Any],
+    rag_context: dict[str, Any],
     lang_id: str,
     max_input_tokens: int = 3500,
-    custom_system_prompt: Optional[str] = None,
-) -> Dict[str, Any]:
+    custom_system_prompt: str | None = None,
+) -> dict[str, Any]:
     """Construct a structured, token-budgeted prompt for vulnerability verification."""
     system_prompt = custom_system_prompt or DEFAULT_SYSTEM_PROMPT
 
@@ -67,7 +70,9 @@ def build_verification_prompt(
         f"Source Code Snippet:\n```\n{code_block}\n```"
     )
 
-    user_prompt = f"{rag_block}\n\n{ast_summary}\n\nProvide the JSON analysis response now."
+    user_prompt = (
+        f"{rag_block}\n\n{ast_summary}\n\nProvide the JSON analysis response now."
+    )
 
     return {
         "system_prompt": system_prompt,

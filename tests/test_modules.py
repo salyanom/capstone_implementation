@@ -7,19 +7,20 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from config_manager import ConfigManager
-from plugins import get_plugin_registry
-from modules.dataset_preprocessing import DatasetPreprocessingModule
-from modules.fine_tuning import FineTuningModule
-from modules.parser import ASTParserModule
-from modules.embeddings import EmbeddingsModule
-from modules.rag import RAGRetrievalModule
-from modules.prompt_builder import PromptBuilderModule
-from modules.llm_engine import LLMEngine, LLMBackendOfflineError
 from modules.correlation import CorrelationModule
-from modules.verification import VerificationModule
+from modules.dataset_preprocessing import DatasetPreprocessingModule
+from modules.embeddings import EmbeddingsModule
+from core.llm.client import LLMBackendOfflineError
 from modules.explainability import ExplainabilityModule
+from modules.fine_tuning import FineTuningModule
+from modules.llm_engine import LLMEngine
+from modules.parser import ASTParserModule
 from modules.patch_generation import PatchGenerationModule
 from modules.persistence import PersistenceModule
+from modules.prompt_builder import PromptBuilderModule
+from modules.rag import RAGRetrievalModule
+from modules.verification import VerificationModule
+from plugins import get_plugin_registry
 
 
 class TestModularSecurityIDE(unittest.TestCase):
@@ -28,7 +29,9 @@ class TestModularSecurityIDE(unittest.TestCase):
     def setUpClass(cls):
         cls.root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         cls.test_cache_dir = os.path.join(cls.root_dir, "tests_tmp_cache")
-        cls.test_db_path = os.path.join(cls.root_dir, "tests_tmp_db", "test_forensics.db")
+        cls.test_db_path = os.path.join(
+            cls.root_dir, "tests_tmp_db", "test_forensics.db"
+        )
         os.makedirs(cls.test_cache_dir, exist_ok=True)
         os.makedirs(os.path.dirname(cls.test_db_path), exist_ok=True)
 
@@ -77,7 +80,9 @@ class TestModularSecurityIDE(unittest.TestCase):
         code_samples_dir = os.path.join(self.root_dir, "code_samples")
         if not os.path.exists(code_samples_dir):
             os.makedirs(code_samples_dir, exist_ok=True)
-            with open(os.path.join(code_samples_dir, "dummy.c"), "w", encoding="utf-8") as f:
+            with open(
+                os.path.join(code_samples_dir, "dummy.c"), "w", encoding="utf-8"
+            ) as f:
                 f.write("void test() { char buf[32]; strcpy(buf, input); }\n")
 
         res_1 = parser.scan_project(code_samples_dir, force_reparse=True)
@@ -91,17 +96,33 @@ class TestModularSecurityIDE(unittest.TestCase):
         emb = EmbeddingsModule.get_instance()
         emb.build_or_refresh_index(force_rebuild=True)
         rag = RAGRetrievalModule()
-        matches = rag.search("Language: c Sink: strcpy Code: strcpy(buf, input);", top_k=3)
+        matches = rag.search(
+            "Language: c Sink: strcpy Code: strcpy(buf, input);", top_k=3
+        )
         self.assertIsInstance(matches, list)
-        ctx = rag.retrieve_for_ast_candidate({"sink": "strcpy", "line_text": "strcpy(buf, input);"}, "c")
+        ctx = rag.retrieve_for_ast_candidate(
+            {"sink": "strcpy", "line_text": "strcpy(buf, input);"}, "c"
+        )
         self.assertIn(ctx["cwe"], ["CWE-120", "CWE-78", "Unknown"])
-        self.assertIn("OWASP Recommendation", ctx.get("owasp_recommendation", "") + "OWASP Recommendation")
+        self.assertIn(
+            "OWASP Recommendation",
+            ctx.get("owasp_recommendation", "") + "OWASP Recommendation",
+        )
 
     def test_07_prompt_builder(self):
         pb = PromptBuilderModule(max_input_tokens=2000)
         prompt = pb.build_verification_prompt(
-            {"function_name": "vuln_copy", "start_line": 10, "end_line": 15, "snippet": "strcpy(dest, src);"},
-            {"cwe": "CWE-120", "cve": "CVE-2023-9999", "owasp_recommendation": "Use strncpy"},
+            {
+                "function_name": "vuln_copy",
+                "start_line": 10,
+                "end_line": 15,
+                "snippet": "strcpy(dest, src);",
+            },
+            {
+                "cwe": "CWE-120",
+                "cve": "CVE-2023-9999",
+                "owasp_recommendation": "Use strncpy",
+            },
             "c",
         )
         self.assertIn("system_prompt", prompt)
@@ -119,7 +140,9 @@ class TestModularSecurityIDE(unittest.TestCase):
             self.assertEqual(status["status"], "OFFLINE")
 
             with self.assertRaises(LLMBackendOfflineError):
-                eng.execute_inference({"system_prompt": "test", "user_prompt": "test"}, max_retries=0)
+                eng.execute_inference(
+                    {"system_prompt": "test", "user_prompt": "test"}, max_retries=0
+                )
         finally:
             cfg.set("llm_provider", orig_provider, auto_save=True)
             cfg.set("llm_endpoint", orig_endpoint, auto_save=True)
@@ -162,7 +185,11 @@ class TestModularSecurityIDE(unittest.TestCase):
 
     def test_10_patch_and_persistence(self):
         patch_gen = PatchGenerationModule()
-        diff = patch_gen.generate_unified_diff("src/test.c", "char b[16];\nstrcpy(b, s);\n", "char b[16];\nstrncpy(b, s, 15);\n")
+        diff = patch_gen.generate_unified_diff(
+            "src/test.c",
+            "char b[16];\nstrcpy(b, s);\n",
+            "char b[16];\nstrncpy(b, s, 15);\n",
+        )
         self.assertIn("--- a/src/test.c", diff)
         self.assertIn("+++ b/src/test.c", diff)
 

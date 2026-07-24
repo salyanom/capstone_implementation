@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Set
+from typing import Any
+
 from plugins import LanguagePlugin
 
 
@@ -10,29 +11,44 @@ class JavaPlugin(LanguagePlugin):
         return "java"
 
     @property
-    def extensions(self) -> Set[str]:
+    def extensions(self) -> set[str]:
         return {".java"}
 
     @property
     def tree_sitter_lang_name(self) -> str:
         return "java"
 
-    def get_taint_signatures(self) -> Dict[str, Set[str]]:
+    def get_taint_signatures(self) -> dict[str, set[str]]:
         return {
             "sources": {
-                "System.getenv", "System.getProperty", "request.getParameter", "request.getHeader",
-                "Scanner.nextLine", "BufferedReader.readLine", "InputStream.read"
+                "System.getenv",
+                "System.getProperty",
+                "request.getParameter",
+                "request.getHeader",
+                "Scanner.nextLine",
+                "BufferedReader.readLine",
+                "InputStream.read",
             },
             "sinks": {
-                "Runtime.getRuntime().exec", "ProcessBuilder.start", "Statement.executeQuery",
-                "Connection.prepareStatement", "InitialContext.lookup", "ObjectInputStream.readObject"
+                "Runtime.getRuntime().exec",
+                "ProcessBuilder.start",
+                "Statement.executeQuery",
+                "Connection.prepareStatement",
+                "InitialContext.lookup",
+                "ObjectInputStream.readObject",
             },
             "propagators": {
-                "StringBuilder.append", "StringBuffer.append", "String.concat", "String.format"
+                "StringBuilder.append",
+                "StringBuffer.append",
+                "String.concat",
+                "String.format",
             },
             "sanitizers": {
-                "PreparedStatement.setString", "PreparedStatement.setInt", "StringEscapeUtils.escapeHtml4",
-                "URLEncoder.encode", "Pattern.compile"
+                "PreparedStatement.setString",
+                "PreparedStatement.setInt",
+                "StringEscapeUtils.escapeHtml4",
+                "URLEncoder.encode",
+                "Pattern.compile",
             },
         }
 
@@ -42,5 +58,7 @@ class JavaPlugin(LanguagePlugin):
     def extract_function_name(self, node: Any, code_bytes: bytes) -> str:
         for child in node.children:
             if child.type == "identifier":
-                return code_bytes[child.start_byte:child.end_byte].decode("utf-8", errors="ignore")
+                return code_bytes[child.start_byte : child.end_byte].decode(
+                    "utf-8", errors="ignore"
+                )
         return "unknown_java_method"

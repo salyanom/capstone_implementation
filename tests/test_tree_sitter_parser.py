@@ -1,7 +1,8 @@
 import unittest
 
-from plugins import get_plugin_registry
 from core.parser.tree_sitter_parser import TreeSitterParser
+from plugins import get_plugin_registry
+
 
 class TestTreeSitterParser(unittest.TestCase):
     def setUp(self):
@@ -21,6 +22,7 @@ class TestTreeSitterParser(unittest.TestCase):
         code_bytes = b"something unsupported"
         tree = self.ts_parser.parse(code_bytes, "unknown_lang")
         self.assertIsNone(tree)
+
 
 if __name__ == "__main__":
     unittest.main()

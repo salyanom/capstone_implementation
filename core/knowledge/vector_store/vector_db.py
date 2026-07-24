@@ -1,8 +1,10 @@
-import os
 import json
+import os
 import threading
-import numpy as np # type: ignore
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
+
+import numpy as np  # type: ignore
+
 
 class VectorDB:
     """
@@ -16,15 +18,17 @@ class VectorDB:
         self.vector_cache_path = os.path.join(self.data_dir, "vector_index.npz")
         self.meta_cache_path = os.path.join(self.data_dir, "vector_metadata.json")
 
-        self._vectors: Optional[Any] = None
-        self._metadata: List[Dict[str, Any]] = []
+        self._vectors: Any | None = None
+        self._metadata: list[dict[str, Any]] = []
         self._data_lock = threading.Lock()
-        
+
         self.load_index()
 
     def load_index(self) -> None:
         with self._data_lock:
-            if os.path.exists(self.vector_cache_path) and os.path.exists(self.meta_cache_path):
+            if os.path.exists(self.vector_cache_path) and os.path.exists(
+                self.meta_cache_path
+            ):
                 try:
                     loaded = np.load(self.vector_cache_path)
                     self._vectors = loaded["vectors"]
@@ -43,13 +47,15 @@ class VectorDB:
                 with open(self.meta_cache_path, "w", encoding="utf-8") as f:
                     json.dump(self._metadata, f, indent=2, ensure_ascii=False)
 
-    def update_index(self, vectors: np.ndarray, metadata: List[Dict[str, Any]]) -> None:
+    def update_index(self, vectors: np.ndarray, metadata: list[dict[str, Any]]) -> None:
         with self._data_lock:
             self._vectors = vectors
             self._metadata = metadata
         self.save_index()
 
-    def get_index_vectors_and_meta(self) -> Tuple[Optional[np.ndarray], List[Dict[str, Any]]]:
+    def get_index_vectors_and_meta(
+        self,
+    ) -> tuple[np.ndarray | None, list[dict[str, Any]]]:
         with self._data_lock:
             return self._vectors, list(self._metadata)
 

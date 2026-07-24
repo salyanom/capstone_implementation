@@ -1,16 +1,18 @@
 import os
-from typing import Optional, Tuple
+
 from plugins import LanguagePlugin
+
 
 class LanguageDetector:
     """
     Extracted from modules/parser.py.
     Responsible for identifying the programming language of a file based on its extension.
     """
+
     def __init__(self, registry):
         self.registry = registry
 
-    def detect(self, file_path: str) -> Tuple[str, Optional[LanguagePlugin]]:
+    def detect(self, file_path: str) -> tuple[str, LanguagePlugin | None]:
         """
         Detects the language of a file.
         Returns a tuple of (language_id, plugin_instance).

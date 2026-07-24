@@ -1,29 +1,5 @@
 [
   {
-    "text": "Analyze the following CodeSample sample (Unknown) for security issues and return JSON:\nCode/Text:\n#include <stdio.h>\n#include <stdlib.h>\n\nvoid process_user_command() {\n    char command[256];\n    char user_input[100];\n\n    // SOURCE: Reading untru\\\\\\\\sted user input\n    printf(\"Enter filename to delete: \");\n    gets(user_input);\n\n    // VULNERABILITY: Constructing a command blindly\n    sprintf(command, \"rm %s\", user_input);\n\n    // SINK: Executing the command\n    // If user types \"; rm -rf /\", the system dies.\n    system(command);\n}\n\nRespond only with JSON.",
-    "source": "CodeSample",
-    "cwe": "Unknown",
-    "cve": "Unknown",
-    "title": "file1.c",
-    "description": "{\"vulnerabilities\": [{\"type\": \"Unknown\", \"cve\": \"Unknown\", \"description\": \"Sample from file1.c\"}], \"suggested_patch\": \"Review input boundaries and apply sanitization.\"}"
-  },
-  {
-    "text": "Analyze the following CodeSample sample (Unknown) for security issues and return JSON:\nCode/Text:\n#include <string.h>\n#include <stdio.h>\n\nvoid copy_name(char *user_name) {\n    char buffer[10]; // Tiny buffer (size 10)\n\n    // SINK + SOURCE combined\n    // strcpy doesn't check size. If user_name is 20 chars, this crashes.\n    strcpy(buffer, user_name);\n\n    printf(\"Hello %s\\n\", buffer);\n}\n\nRespond only with JSON.",
-    "source": "CodeSample",
-    "cwe": "Unknown",
-    "cve": "Unknown",
-    "title": "file2.c",
-    "description": "{\"vulnerabilities\": [{\"type\": \"Unknown\", \"cve\": \"Unknown\", \"description\": \"Sample from file2.c\"}], \"suggested_patch\": \"Review input boundaries and apply sanitization.\"}"
-  },
-  {
-    "text": "Analyze the following CodeSample sample (Unknown) for security issues and return JSON:\nCode/Text:\n#include <stdio.h>\n#include <stdlib.h>\n\nint main(){\n    char input[100];\n    gets(input);\n    system(input);\n}\n\nRespond only with JSON.",
-    "source": "CodeSample",
-    "cwe": "Unknown",
-    "cve": "Unknown",
-    "title": "file3.c",
-    "description": "{\"vulnerabilities\": [{\"type\": \"Unknown\", \"cve\": \"Unknown\", \"description\": \"Sample from file3.c\"}], \"suggested_patch\": \"Review input boundaries and apply sanitization.\"}"
-  },
-  {
     "text": "Language: c Sink: system CWE: CWE-78 Description: OS Command Injection via system() sink.",
     "source": "RuleDataset",
     "cwe": "CWE-78",

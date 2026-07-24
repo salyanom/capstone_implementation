@@ -13,42 +13,36 @@ class LanguagePlugin(ABC):
     @abstractmethod
     def language_id(self) -> str:
         """Unique identifier for the language (e.g., 'c', 'python', 'java')."""
-        pass
 
     @property
     @abstractmethod
-    def extensions(self) -> Set[str]:
+    def extensions(self) -> set[str]:
         """File extensions associated with this language (e.g., {'.c', '.h'})."""
-        pass
 
     @property
     @abstractmethod
     def tree_sitter_lang_name(self) -> str:
         """Name used by tree_sitter_languages.get_language() (e.g., 'c', 'python', 'java', 'javascript', 'typescript', 'cpp')."""
-        pass
 
     @abstractmethod
-    def get_taint_signatures(self) -> Dict[str, Set[str]]:
+    def get_taint_signatures(self) -> dict[str, set[str]]:
         """Return dict with 'sources', 'sinks', 'propagators', 'sanitizers' sets."""
-        pass
 
     @abstractmethod
     def is_function_node(self, node: Any) -> bool:
         """Check if AST node represents a function or method definition."""
-        pass
 
     @abstractmethod
     def extract_function_name(self, node: Any, code_bytes: bytes) -> str:
         """Extract function name from a function AST node."""
-        pass
 
 
 class PluginRegistry:
     """Registry managing all available language plugins."""
 
     def __init__(self):
-        self._plugins: Dict[str, LanguagePlugin] = {}
-        self._ext_map: Dict[str, str] = {}
+        self._plugins: dict[str, LanguagePlugin] = {}
+        self._ext_map: dict[str, str] = {}
         self._discover_plugins()
 
     def _discover_plugins(self):
@@ -68,31 +62,33 @@ class PluginRegistry:
                             plugin = attr()
                             self.register(plugin)
                 except Exception as exc:
-                    print(f"[PluginRegistry] Warning: Could not load plugin {mod_name}: {exc}")
+                    print(
+                        f"[PluginRegistry] Warning: Could not load plugin {mod_name}: {exc}"
+                    )
 
     def register(self, plugin: LanguagePlugin):
         self._plugins[plugin.language_id] = plugin
         for ext in plugin.extensions:
             self._ext_map[ext.lower()] = plugin.language_id
 
-    def get_plugin_by_id(self, language_id: str) -> Optional[LanguagePlugin]:
+    def get_plugin_by_id(self, language_id: str) -> LanguagePlugin | None:
         return self._plugins.get(language_id.lower())
 
-    def get_plugin_by_extension(self, ext: str) -> Optional[LanguagePlugin]:
+    def get_plugin_by_extension(self, ext: str) -> LanguagePlugin | None:
         lang_id = self._ext_map.get(ext.lower())
         if lang_id:
             return self._plugins.get(lang_id)
         return None
 
-    def list_languages(self) -> List[str]:
+    def list_languages(self) -> list[str]:
         return sorted(self._plugins.keys())
 
-    def list_supported_extensions(self) -> List[str]:
+    def list_supported_extensions(self) -> list[str]:
         return sorted(self._ext_map.keys())
 
 
 # Singleton registry instance
-_registry: Optional[PluginRegistry] = None
+_registry: PluginRegistry | None = None
 
 
 def get_plugin_registry() -> PluginRegistry:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Set
+from typing import Any
+
 from plugins import LanguagePlugin
 
 
@@ -10,29 +11,48 @@ class PythonPlugin(LanguagePlugin):
         return "python"
 
     @property
-    def extensions(self) -> Set[str]:
+    def extensions(self) -> set[str]:
         return {".py", ".pyw"}
 
     @property
     def tree_sitter_lang_name(self) -> str:
         return "python"
 
-    def get_taint_signatures(self) -> Dict[str, Set[str]]:
+    def get_taint_signatures(self) -> dict[str, set[str]]:
         return {
             "sources": {
-                "input", "read", "recv", "getenv", "os.getenv", "os.environ.get",
-                "request.args.get", "request.form.get", "request.get_json", "sys.stdin.read"
+                "input",
+                "read",
+                "recv",
+                "getenv",
+                "os.getenv",
+                "os.environ.get",
+                "request.args.get",
+                "request.form.get",
+                "request.get_json",
+                "sys.stdin.read",
             },
             "sinks": {
-                "eval", "exec", "os.system", "subprocess.run", "subprocess.call",
-                "subprocess.Popen", "popen", "pickle.loads", "yaml.load", "sqlite3.connect",
-                "cursor.execute", "open"
+                "eval",
+                "exec",
+                "os.system",
+                "subprocess.run",
+                "subprocess.call",
+                "subprocess.Popen",
+                "popen",
+                "pickle.loads",
+                "yaml.load",
+                "sqlite3.connect",
+                "cursor.execute",
+                "open",
             },
-            "propagators": {
-                "format", "join", "replace", "f-string"
-            },
+            "propagators": {"format", "join", "replace", "f-string"},
             "sanitizers": {
-                "shlex.quote", "html.escape", "bleach.clean", "urllib.parse.quote", "markupsafe.escape"
+                "shlex.quote",
+                "html.escape",
+                "bleach.clean",
+                "urllib.parse.quote",
+                "markupsafe.escape",
             },
         }
 
@@ -42,5 +62,7 @@ class PythonPlugin(LanguagePlugin):
     def extract_function_name(self, node: Any, code_bytes: bytes) -> str:
         for child in node.children:
             if child.type == "identifier":
-                return code_bytes[child.start_byte:child.end_byte].decode("utf-8", errors="ignore")
+                return code_bytes[child.start_byte : child.end_byte].decode(
+                    "utf-8", errors="ignore"
+                )
         return "unknown_py_func"

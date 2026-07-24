@@ -1,18 +1,19 @@
 import json
 import os
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Optional
 
 from core.persistence.database import DatabaseConnectionPool
 
+
 class PersistenceRepository:
     """Domain operations for persisting scans, vulnerabilities, and logs."""
-    
+
     _instance: Optional["PersistenceRepository"] = None
 
-    def __init__(self, db_pool: Optional[DatabaseConnectionPool] = None):
+    def __init__(self, db_pool: DatabaseConnectionPool | None = None):
         self.pool = db_pool or DatabaseConnectionPool.get_instance()
-    
+
     @classmethod
     def get_instance(cls) -> "PersistenceRepository":
         if cls._instance is None:
@@ -25,17 +26,27 @@ class PersistenceRepository:
         with self.pool.get_lock():
             with self.pool.get_connection() as conn:
                 cur = conn.cursor()
-                cur.execute("SELECT id FROM projects WHERE folder_path = ?", (folder_path,))
+                cur.execute(
+                    "SELECT id FROM projects WHERE folder_path = ?", (folder_path,)
+                )
                 row = cur.fetchone()
                 if row:
-                    cur.execute("UPDATE projects SET last_scanned = ? WHERE id = ?", (now, row["id"]))
+                    cur.execute(
+                        "UPDATE projects SET last_scanned = ? WHERE id = ?",
+                        (now, row["id"]),
+                    )
                     conn.commit()
                     return int(row["id"])
-                cur.execute("INSERT INTO projects (folder_path, last_scanned) VALUES (?, ?)", (folder_path, now))
+                cur.execute(
+                    "INSERT INTO projects (folder_path, last_scanned) VALUES (?, ?)",
+                    (folder_path, now),
+                )
                 conn.commit()
                 return int(cur.lastrowid)
 
-    def create_scan_run(self, project_id: int, file_count: int, findings_count: int = 0) -> int:
+    def create_scan_run(
+        self, project_id: int, file_count: int, findings_count: int = 0
+    ) -> int:
         now = datetime.now().isoformat()
         with self.pool.get_lock():
             with self.pool.get_connection() as conn:
@@ -50,10 +61,13 @@ class PersistenceRepository:
     def update_scan_findings_count(self, scan_id: int, count: int) -> None:
         with self.pool.get_lock():
             with self.pool.get_connection() as conn:
-                conn.execute("UPDATE scan_runs SET findings_count = ? WHERE id = ?", (count, scan_id))
+                conn.execute(
+                    "UPDATE scan_runs SET findings_count = ? WHERE id = ?",
+                    (count, scan_id),
+                )
                 conn.commit()
 
-    def save_vulnerabilities(self, scan_id: int, findings: List[Dict[str, Any]]) -> int:
+    def save_vulnerabilities(self, scan_id: int, findings: list[dict[str, Any]]) -> int:
         with self.pool.get_lock():
             with self.pool.get_connection() as conn:
                 cur = conn.cursor()
@@ -78,7 +92,9 @@ class PersistenceRepository:
                             float(f.get("cvss_score", 7.5)),
                             f.get("cvss_vector", ""),
                             int(f.get("confidence", 65)),
-                            json.dumps(f.get("explanation_json", {}), ensure_ascii=False),
+                            json.dumps(
+                                f.get("explanation_json", {}), ensure_ascii=False
+                            ),
                             f.get("patch_diff", ""),
                             f.get("patched_snippet", ""),
                         ),
@@ -97,44 +113,46 @@ class PersistenceRepository:
                 )
                 conn.commit()
 
-    def get_scan_logs(self, scan_id: int) -> List[Dict[str, Any]]:
+    def get_scan_logs(self, scan_id: int) -> list[dict[str, Any]]:
         with self.pool.get_lock():
             with self.pool.get_connection() as conn:
                 cur = conn.cursor()
-                cur.execute("SELECT * FROM scan_logs WHERE scan_id = ? ORDER BY id ASC", (scan_id,))
+                cur.execute(
+                    "SELECT * FROM scan_logs WHERE scan_id = ? ORDER BY id ASC",
+                    (scan_id,),
+                )
                 return [dict(row) for row in cur.fetchall()]
 
-    def list_projects(self) -> List[Dict[str, Any]]:
-        with self.pool.get_lock():
-            with self.pool.get_connection() as conn:
-                cur = conn.cursor()
-                cur.execute("SELECT * FROM projects ORDER BY last_scanned DESC")
-                return [dict(row) for row in cur.fetchall()]
+    def list_projects(self) -> list[dict[str, Any]]:
+        with self.pool.get_lock(), self.pool.get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM projects ORDER BY last_scanned DESC")
+            return [dict(row) for row in cur.fetchall()]
 
-    def list_scan_history(self, project_id: Optional[int] = None) -> List[Dict[str, Any]]:
-        with self.pool.get_lock():
-            with self.pool.get_connection() as conn:
-                cur = conn.cursor()
-                if project_id is not None:
-                    cur.execute(
-                        """SELECT s.*, p.folder_path FROM scan_runs s
+    def list_scan_history(self, project_id: int | None = None) -> list[dict[str, Any]]:
+        with self.pool.get_lock(), self.pool.get_connection() as conn:
+            cur = conn.cursor()
+            if project_id is not None:
+                cur.execute(
+                    """SELECT s.*, p.folder_path FROM scan_runs s
                         JOIN projects p ON s.project_id = p.id
                         WHERE s.project_id = ? ORDER BY s.timestamp DESC""",
-                        (project_id,),
-                    )
-                else:
-                    cur.execute(
-                        """SELECT s.*, p.folder_path FROM scan_runs s
+                    (project_id,),
+                )
+            else:
+                cur.execute("""SELECT s.*, p.folder_path FROM scan_runs s
                         JOIN projects p ON s.project_id = p.id
-                        ORDER BY s.timestamp DESC"""
-                    )
-                return [dict(row) for row in cur.fetchall()]
+                        ORDER BY s.timestamp DESC""")
+            return [dict(row) for row in cur.fetchall()]
 
-    def get_scan_vulnerabilities(self, scan_id: int) -> List[Dict[str, Any]]:
+    def get_scan_vulnerabilities(self, scan_id: int) -> list[dict[str, Any]]:
         with self.pool.get_lock():
             with self.pool.get_connection() as conn:
                 cur = conn.cursor()
-                cur.execute("SELECT * FROM vulnerabilities WHERE scan_id = ? ORDER BY cvss_score DESC, confidence DESC", (scan_id,))
+                cur.execute(
+                    "SELECT * FROM vulnerabilities WHERE scan_id = ? ORDER BY cvss_score DESC, confidence DESC",
+                    (scan_id,),
+                )
                 results = []
                 for row in cur.fetchall():
                     item = dict(row)
@@ -145,28 +163,47 @@ class PersistenceRepository:
                     results.append(item)
                 return results
 
-    def save_chat_message(self, project_id: int, question: str, answer: str, context: Optional[Dict[str, Any]] = None) -> int:
+    def save_chat_message(
+        self,
+        project_id: int,
+        question: str,
+        answer: str,
+        context: dict[str, Any] | None = None,
+    ) -> int:
         now = datetime.now().isoformat()
         with self.pool.get_lock():
             with self.pool.get_connection() as conn:
                 cur = conn.cursor()
                 cur.execute(
                     "INSERT INTO chat_history (project_id, timestamp, question, answer, context_json) VALUES (?, ?, ?, ?, ?)",
-                    (project_id, now, question, answer, json.dumps(context or {}, ensure_ascii=False)),
+                    (
+                        project_id,
+                        now,
+                        question,
+                        answer,
+                        json.dumps(context or {}, ensure_ascii=False),
+                    ),
                 )
                 conn.commit()
                 return int(cur.lastrowid)
 
-    def get_chat_history(self, project_id: int, limit: int = 50) -> List[Dict[str, Any]]:
+    def get_chat_history(
+        self, project_id: int, limit: int = 50
+    ) -> list[dict[str, Any]]:
         with self.pool.get_lock():
             with self.pool.get_connection() as conn:
                 cur = conn.cursor()
-                cur.execute("SELECT * FROM chat_history WHERE project_id = ? ORDER BY id DESC LIMIT ?", (project_id, limit))
+                cur.execute(
+                    "SELECT * FROM chat_history WHERE project_id = ? ORDER BY id DESC LIMIT ?",
+                    (project_id, limit),
+                )
                 results = []
                 for row in cur.fetchall():
                     item = dict(row)
                     try:
-                        item["context_json"] = json.loads(item.get("context_json") or "{}")
+                        item["context_json"] = json.loads(
+                            item.get("context_json") or "{}"
+                        )
                     except Exception:
                         item["context_json"] = {}
                     results.append(item)

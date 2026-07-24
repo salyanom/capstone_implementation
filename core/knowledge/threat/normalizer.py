@@ -1,6 +1,7 @@
 import re
 from typing import Any
 
+
 class ThreatNormalizer:
     """
     Extracted from modules/dataset_preprocessing.py.

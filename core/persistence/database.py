@@ -5,26 +5,31 @@ from typing import Optional
 
 from config_manager import ConfigManager
 
+
 class DatabaseConnectionPool:
     """Thread-safe SQLite connection and schema manager."""
 
     _instance: Optional["DatabaseConnectionPool"] = None
     _lock = threading.Lock()
 
-    def __init__(self, db_path: Optional[str] = None):
+    def __init__(self, db_path: str | None = None):
         self.config = ConfigManager.get_instance()
-        self.root_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        self.db_path = db_path or os.path.join(self.root_dir, self.config.get("db_path", "database/forensics_ide.db"))
-        
+        self.root_dir = os.path.dirname(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        )
+        self.db_path = db_path or os.path.join(
+            self.root_dir, self.config.get("db_path", "database/forensics_ide.db")
+        )
+
         db_dir = os.path.dirname(self.db_path)
         if db_dir:
             os.makedirs(db_dir, exist_ok=True)
-            
+
         self._db_lock = threading.Lock()
         self._init_schema()
 
     @classmethod
-    def get_instance(cls, db_path: Optional[str] = None) -> "DatabaseConnectionPool":
+    def get_instance(cls, db_path: str | None = None) -> "DatabaseConnectionPool":
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:

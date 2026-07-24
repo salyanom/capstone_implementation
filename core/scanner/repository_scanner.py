@@ -1,15 +1,16 @@
 import os
-from typing import List
+
 
 class RepositoryScanner:
     """
     Extracted from modules/parser.py.
     Responsible for walking the repository and filtering files according to config rules.
     """
+
     def __init__(self, config):
         self.config = config
 
-    def get_files_to_scan(self, folder_path: str) -> List[str]:
+    def get_files_to_scan(self, folder_path: str) -> list[str]:
         valid_files = []
         for root, dirs, files in os.walk(folder_path):
             # Filter out ignored directories in place
@@ -27,6 +28,6 @@ class RepositoryScanner:
                         continue
                 except OSError:
                     continue
-                
+
                 valid_files.append(file_path)
         return valid_files

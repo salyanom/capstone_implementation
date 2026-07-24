@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Set
+from typing import Any
+
 from plugins import LanguagePlugin
 
 
@@ -10,28 +11,61 @@ class CPlugin(LanguagePlugin):
         return "c"
 
     @property
-    def extensions(self) -> Set[str]:
+    def extensions(self) -> set[str]:
         return {".c", ".h"}
 
     @property
     def tree_sitter_lang_name(self) -> str:
         return "c"
 
-    def get_taint_signatures(self) -> Dict[str, Set[str]]:
+    def get_taint_signatures(self) -> dict[str, set[str]]:
         return {
             "sources": {
-                "gets", "scanf", "fgets", "fgetc", "fread", "recv", "read",
-                "getenv", "recvfrom", "recvmsg", "getchar"
+                "gets",
+                "scanf",
+                "fgets",
+                "fgetc",
+                "fread",
+                "recv",
+                "read",
+                "getenv",
+                "recvfrom",
+                "recvmsg",
+                "getchar",
             },
             "sinks": {
-                "system", "exec", "execl", "execle", "execlp", "execv", "execve", "execvp",
-                "popen", "strcpy", "sprintf", "vsprintf", "printf", "fprintf", "strcat"
+                "system",
+                "exec",
+                "execl",
+                "execle",
+                "execlp",
+                "execv",
+                "execve",
+                "execvp",
+                "popen",
+                "strcpy",
+                "sprintf",
+                "vsprintf",
+                "printf",
+                "fprintf",
+                "strcat",
             },
             "propagators": {
-                "strcpy", "strcat", "memcpy", "strncpy", "memmove", "strdup", "strndup"
+                "strcpy",
+                "strcat",
+                "memcpy",
+                "strncpy",
+                "memmove",
+                "strdup",
+                "strndup",
             },
             "sanitizers": {
-                "strncpy", "snprintf", "vsnprintf", "fgets", "strlcpy", "strlcat"
+                "strncpy",
+                "snprintf",
+                "vsnprintf",
+                "fgets",
+                "strlcpy",
+                "strlcat",
             },
         }
 
@@ -43,7 +77,13 @@ class CPlugin(LanguagePlugin):
             if child.type == "function_declarator":
                 for sub in child.children:
                     if sub.type == "identifier":
-                        return code_bytes[sub.start_byte:sub.end_byte].decode("utf-8", errors="ignore")
+                        return code_bytes[sub.start_byte : sub.end_byte].decode(
+                            "utf-8", errors="ignore"
+                        )
                 # Fallback to declarator text
-                return code_bytes[child.start_byte:child.end_byte].decode("utf-8", errors="ignore").split("(")[0]
+                return (
+                    code_bytes[child.start_byte : child.end_byte]
+                    .decode("utf-8", errors="ignore")
+                    .split("(")[0]
+                )
         return "unknown_c_func"

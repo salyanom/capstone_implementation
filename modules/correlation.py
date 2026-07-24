@@ -1,21 +1,22 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 from modules.rag import RAGRetrievalModule
 
 
 class CorrelationModule:
     """Correlates detected AST taint flow candidates with retrieved RAG threat intelligence."""
 
-    def __init__(self, rag_engine: Optional[RAGRetrievalModule] = None):
+    def __init__(self, rag_engine: RAGRetrievalModule | None = None):
         self.rag = rag_engine or RAGRetrievalModule()
 
     def correlate_file_findings(
-        self, file_path: str, lang_id: str, ast_analysis: Dict[str, Any]
-    ) -> List[Dict[str, Any]]:
+        self, file_path: str, lang_id: str, ast_analysis: dict[str, Any]
+    ) -> list[dict[str, Any]]:
         """Process all functions and taint candidates in a file, correlating each with RAG intelligence."""
         functions = ast_analysis.get("functions", [])
-        correlated_items: List[Dict[str, Any]] = []
+        correlated_items: list[dict[str, Any]] = []
 
         for func in functions:
             func_name = func.get("function_name", "unknown")

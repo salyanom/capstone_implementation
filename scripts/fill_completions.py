@@ -1,14 +1,15 @@
 import json
+
 import ollama
-from pathlib import Path
 
 INPUT = "data/rag_export.jsonl"
 OUTPUT = "data/rag_export_labeled.jsonl"
 
 MODEL = "deepseek-coder:6.7b"
 
-with open(INPUT, "r", encoding="utf-8") as fin, \
-     open(OUTPUT, "w", encoding="utf-8") as fout:
+with open(INPUT, "r", encoding="utf-8") as fin, open(
+    OUTPUT, "w", encoding="utf-8"
+) as fout:
 
     for i, line in enumerate(fin, start=1):
         row = json.loads(line)

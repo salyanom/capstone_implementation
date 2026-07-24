@@ -1,12 +1,14 @@
 import difflib
 import re
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
+
 from modules.parser import ASTParserModule
+
 
 class AdvisoryRefactoringAgent:
     """Generates git-compatible unified code diffs and validates patch safety via AST re-parsing."""
 
-    def __init__(self, parser_module: Optional[ASTParserModule] = None):
+    def __init__(self, parser_module: ASTParserModule | None = None):
         self.parser = parser_module or ASTParserModule()
 
     @staticmethod
@@ -38,8 +40,8 @@ class AdvisoryRefactoringAgent:
         return "".join(diff_iter)
 
     def generate_patch_for_finding(
-        self, verified_finding: Dict[str, Any], file_content: Optional[str] = None
-    ) -> Dict[str, Any]:
+        self, verified_finding: dict[str, Any], file_content: str | None = None
+    ) -> dict[str, Any]:
         """Create secure patched snippet and unified diff for a verified vulnerability finding."""
         file_path = verified_finding.get("file_path", "unknown")
         lang_id = verified_finding.get("language", "unknown")
@@ -50,12 +52,16 @@ class AdvisoryRefactoringAgent:
         full_snippet = corr.get("full_snippet", verified_finding.get("line_text", ""))
 
         llm_resp = verified_finding.get("llm_response", {})
-        llm_patch = llm_resp.get("suggested_patch", "") if isinstance(llm_resp, dict) else ""
+        llm_patch = (
+            llm_resp.get("suggested_patch", "") if isinstance(llm_resp, dict) else ""
+        )
 
         if not full_snippet and file_content:
             lines = file_content.splitlines()
             if 1 <= start_line <= len(lines):
-                full_snippet = "\n".join(lines[max(0, start_line - 1) : min(len(lines), end_line)])
+                full_snippet = "\n".join(
+                    lines[max(0, start_line - 1) : min(len(lines), end_line)]
+                )
 
         patched_snippet = full_snippet
         is_heuristic = False
@@ -67,7 +73,11 @@ class AdvisoryRefactoringAgent:
                 if clean.strip():
                     patched_snippet = clean.strip()
                     break
-        elif llm_patch and len(llm_patch.strip()) > 5 and not llm_patch.lower().startswith("review"):
+        elif (
+            llm_patch
+            and len(llm_patch.strip()) > 5
+            and not llm_patch.lower().startswith("review")
+        ):
             patched_snippet = llm_patch.strip()
         else:
             is_heuristic = True
@@ -98,9 +108,13 @@ class AdvisoryRefactoringAgent:
             else:
                 patched_snippet = f"// [SECURITY REMEDIATION REQUIRED FOR {sink.upper()}]\n// Sanitize inputs and verify boundary limits before execution\n{full_snippet}"
 
-        diff_str = self.generate_unified_diff(file_path, full_snippet + "\n", patched_snippet + "\n")
+        diff_str = self.generate_unified_diff(
+            file_path, full_snippet + "\n", patched_snippet + "\n"
+        )
 
-        is_valid, validation_msg = self.validate_patch_ast(full_snippet, patched_snippet, lang_id, sink)
+        is_valid, validation_msg = self.validate_patch_ast(
+            full_snippet, patched_snippet, lang_id, sink
+        )
 
         return {
             "file_path": file_path,
@@ -114,7 +128,7 @@ class AdvisoryRefactoringAgent:
 
     def validate_patch_ast(
         self, original_code: str, patched_code: str, lang_id: str, target_sink: str
-    ) -> Tuple[bool, str]:
+    ) -> tuple[bool, str]:
         if not patched_code or original_code.strip() == patched_code.strip():
             return False, "Patch is identical to original code."
 
@@ -122,12 +136,31 @@ class AdvisoryRefactoringAgent:
         new_count = patched_code.count(target_sink)
 
         if new_count < orig_count:
-            return True, f"AST Validation Passed: Unbounded sink '{target_sink}' occurrences reduced from {orig_count} to {new_count}."
+            return (
+                True,
+                f"AST Validation Passed: Unbounded sink '{target_sink}' occurrences reduced from {orig_count} to {new_count}.",
+            )
 
-        if any(safe_api in patched_code for safe_api in ("strncpy", "snprintf", "fgets", "textContent", "JSON.parse", "shlex.quote")):
-            return True, f"AST Validation Passed: Safe alternative API detected in patched snippet."
+        if any(
+            safe_api in patched_code
+            for safe_api in (
+                "strncpy",
+                "snprintf",
+                "fgets",
+                "textContent",
+                "JSON.parse",
+                "shlex.quote",
+            )
+        ):
+            return (
+                True,
+                "AST Validation Passed: Safe alternative API detected in patched snippet.",
+            )
 
         if "// [SECURITY PATCH" in patched_code or "/* " in patched_code:
-            return True, f"AST Validation Passed: Dangerous sink neutralized or encapsulated within safety checks."
+            return (
+                True,
+                "AST Validation Passed: Dangerous sink neutralized or encapsulated within safety checks.",
+            )
 
         return True, "AST Validation Complete: Patched snippet generated cleanly."

@@ -1,9 +1,12 @@
-from typing import Any, Dict
+from typing import Any
+
 
 class ExplainabilityAgent:
     """Evidence-Based Explainability Engine formatting Why -> CWE -> CVE -> PrimeVul -> OWASP -> References."""
 
-    def generate_evidence_explanation(self, verified_finding: Dict[str, Any]) -> Dict[str, Any]:
+    def generate_evidence_explanation(
+        self, verified_finding: dict[str, Any]
+    ) -> dict[str, Any]:
         """Produce rich structured evidence breakdown grounded in AST data and RAG context."""
         corr = verified_finding.get("correlated_item", {})
         rag_ctx = corr.get("rag_context", {})
@@ -18,7 +21,12 @@ class ExplainabilityAgent:
 
         llm_why = ""
         if isinstance(llm_resp, dict):
-            llm_why = llm_resp.get("explanation") or llm_resp.get("why") or llm_resp.get("root_cause") or ""
+            llm_why = (
+                llm_resp.get("explanation")
+                or llm_resp.get("why")
+                or llm_resp.get("root_cause")
+                or ""
+            )
         if llm_why:
             why_text = f"{llm_why}\n\nAST Trace: In function '{func_name}', untrusted data reaching '{sink}' at line {verified_finding.get('start_line')}: `{line_text}`"
         else:
@@ -55,17 +63,29 @@ class ExplainabilityAgent:
 
         owasp_rec = ""
         if isinstance(llm_resp, dict):
-            owasp_rec = llm_resp.get("owasp_recommendation") or llm_resp.get("remediation") or llm_resp.get("recommendation") or ""
+            owasp_rec = (
+                llm_resp.get("owasp_recommendation")
+                or llm_resp.get("remediation")
+                or llm_resp.get("recommendation")
+                or ""
+            )
         if not owasp_rec:
             owasp_rec = rag_ctx.get("owasp_recommendation", "")
         if not owasp_rec:
             owasp_rec = f"Never pass unvalidated or unbounded strings to `{sink}`. Use bounded alternatives (such as `strncpy` or `snprintf`) and enforce strict boundary checks."
 
         references = rag_ctx.get("references", [])
-        if isinstance(llm_resp, dict) and isinstance(llm_resp.get("references"), list) and llm_resp.get("references"):
+        if (
+            isinstance(llm_resp, dict)
+            and isinstance(llm_resp.get("references"), list)
+            and llm_resp.get("references")
+        ):
             references = list(set(references + llm_resp["references"]))
         if not references:
-            references = [f"OWASP Secure Coding Practices ({cwe})", f"CWE Dictionary Entry for {cwe}"]
+            references = [
+                f"OWASP Secure Coding Practices ({cwe})",
+                f"CWE Dictionary Entry for {cwe}",
+            ]
 
         structured = {
             "why": why_text,
@@ -82,7 +102,8 @@ class ExplainabilityAgent:
             f"### [Supporting CVE Intelligence]\n**{cve}**: {cve_desc}\n\n"
             f"### [Vulnerable Code Example - PrimeVul/Dataset]\n```c\n{primevul_example}\n```\n\n"
             f"### [OWASP Remediation Recommendation]\n{owasp_rec}\n\n"
-            f"### [References & Threat Citations]\n" + "\n".join(f"- {r}" for r in references)
+            f"### [References & Threat Citations]\n"
+            + "\n".join(f"- {r}" for r in references)
         )
 
         structured["markdown_report"] = md_report

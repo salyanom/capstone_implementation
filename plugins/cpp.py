@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Set
+from typing import Any
+
 from plugins import LanguagePlugin
 
 
@@ -10,27 +11,53 @@ class CppPlugin(LanguagePlugin):
         return "cpp"
 
     @property
-    def extensions(self) -> Set[str]:
+    def extensions(self) -> set[str]:
         return {".cpp", ".cc", ".cxx", ".hpp", ".hxx"}
 
     @property
     def tree_sitter_lang_name(self) -> str:
         return "cpp"
 
-    def get_taint_signatures(self) -> Dict[str, Set[str]]:
+    def get_taint_signatures(self) -> dict[str, set[str]]:
         return {
             "sources": {
-                "std::cin", "cin", "gets", "scanf", "fgets", "recv", "read", "getenv", "recvfrom"
+                "std::cin",
+                "cin",
+                "gets",
+                "scanf",
+                "fgets",
+                "recv",
+                "read",
+                "getenv",
+                "recvfrom",
             },
             "sinks": {
-                "system", "exec", "execl", "execv", "popen", "strcpy", "sprintf", "printf",
-                "memcpy", "std::system", "std::strcpy", "std::sprintf"
+                "system",
+                "exec",
+                "execl",
+                "execv",
+                "popen",
+                "strcpy",
+                "sprintf",
+                "printf",
+                "memcpy",
+                "std::system",
+                "std::strcpy",
+                "std::sprintf",
             },
             "propagators": {
-                "strcpy", "strcat", "memcpy", "std::string::append", "std::string::assign", "std::copy"
+                "strcpy",
+                "strcat",
+                "memcpy",
+                "std::string::append",
+                "std::string::assign",
+                "std::copy",
             },
             "sanitizers": {
-                "snprintf", "strncpy", "std::string::substr", "std::regex_replace"
+                "snprintf",
+                "strncpy",
+                "std::string::substr",
+                "std::regex_replace",
             },
         }
 
@@ -41,9 +68,21 @@ class CppPlugin(LanguagePlugin):
         for child in node.children:
             if child.type == "function_declarator":
                 for sub in child.children:
-                    if sub.type in {"identifier", "qualified_identifier", "field_identifier"}:
-                        return code_bytes[sub.start_byte:sub.end_byte].decode("utf-8", errors="ignore")
-                return code_bytes[child.start_byte:child.end_byte].decode("utf-8", errors="ignore").split("(")[0]
+                    if sub.type in {
+                        "identifier",
+                        "qualified_identifier",
+                        "field_identifier",
+                    }:
+                        return code_bytes[sub.start_byte : sub.end_byte].decode(
+                            "utf-8", errors="ignore"
+                        )
+                return (
+                    code_bytes[child.start_byte : child.end_byte]
+                    .decode("utf-8", errors="ignore")
+                    .split("(")[0]
+                )
             elif child.type in {"identifier", "qualified_identifier"}:
-                return code_bytes[child.start_byte:child.end_byte].decode("utf-8", errors="ignore")
+                return code_bytes[child.start_byte : child.end_byte].decode(
+                    "utf-8", errors="ignore"
+                )
         return "unknown_cpp_func"

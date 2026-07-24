@@ -1,12 +1,13 @@
-from typing import Any, Dict, Optional
+from typing import Any
+
 
 class ValidationAgent:
     """Validates findings, reduces false positives, and calculates strict confidence scores."""
 
     def calculate_confidence(
         self,
-        correlated_item: Dict[str, Any],
-        llm_response: Optional[Dict[str, Any]] = None,
+        correlated_item: dict[str, Any],
+        llm_response: dict[str, Any] | None = None,
     ) -> int:
         """Compute strict confidence percentage (0-100) combining AST evidence, RAG match, and LLM confirmation."""
         base_score = 65
@@ -40,22 +41,22 @@ class ValidationAgent:
         return min(max(base_score, 5), 98)
 
     def validate(
-        self, 
-        correlated_item: Dict[str, Any], 
-        categorization: Dict[str, Any],
-        llm_response: Optional[Dict[str, Any]] = None
-    ) -> Dict[str, Any]:
+        self,
+        correlated_item: dict[str, Any],
+        categorization: dict[str, Any],
+        llm_response: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         """Combine categorization with confidence scoring to validate the finding."""
         confidence = self.calculate_confidence(correlated_item, llm_response)
-        
+
         severity = categorization["severity"]
         cvss_score = categorization["cvss_score"]
-        
+
         # If confidence drops very low due to sanitization or LLM rejection, adjust severity
         if confidence < 35:
             severity = "Info"
             cvss_score = min(cvss_score, 2.0)
-            
+
         return {
             "file_path": correlated_item["file_path"],
             "language": correlated_item["language"],

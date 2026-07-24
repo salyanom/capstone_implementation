@@ -1,40 +1,56 @@
-from typing import Any, Dict, List, Optional, Set
+from typing import Any
+
 from plugins import LanguagePlugin
+
 
 class ASTAnalyzer:
     """
     Extracted from modules/parser.py.
-    Responsible for deterministic static analysis: AST traversal, symbol extraction, 
+    Responsible for deterministic static analysis: AST traversal, symbol extraction,
     function boundaries, and taint candidate detection.
     """
+
     def __init__(self, ts_parser):
         self.ts_parser = ts_parser
 
     def parse_and_extract(
-        self, content: str, lang_id: str, plugin: Optional[LanguagePlugin], file_path: str
-    ) -> Dict[str, Any]:
+        self, content: str, lang_id: str, plugin: LanguagePlugin | None, file_path: str
+    ) -> dict[str, Any]:
         code_bytes = content.encode("utf-8", errors="ignore")
         lines = content.split("\n")
 
-        functions: List[Dict[str, Any]] = []
-        imports: List[str] = []
-        calls: Set[str] = set()
+        functions: list[dict[str, Any]] = []
+        imports: list[str] = []
+        calls: set[str] = set()
 
         # Load rules
-        taint_rules: Dict[str, Set[str]] = {}
+        taint_rules: dict[str, set[str]] = {}
         if plugin:
             taint_rules = plugin.get_taint_signatures()
         else:
-            taint_rules = {"sources": set(), "sinks": set(), "propagators": set(), "sanitizers": set()}
+            taint_rules = {
+                "sources": set(),
+                "sinks": set(),
+                "propagators": set(),
+                "sanitizers": set(),
+            }
 
         tree = self.ts_parser.parse(code_bytes, lang_id)
         if tree:
             try:
                 root_node = tree.root_node
                 self._traverse_node(
-                    root_node, code_bytes, lines, lang_id, plugin, taint_rules, functions, imports, calls
+                    root_node,
+                    code_bytes,
+                    lines,
+                    lang_id,
+                    plugin,
+                    taint_rules,
+                    functions,
+                    imports,
+                    calls,
                 )
-            except Exception as e:
+            except Exception:
                 # Fallback to regex/heuristic parsing if tree_sitter fails
                 functions = self._heuristic_parse(content, lang_id, taint_rules)
         else:
@@ -52,47 +68,83 @@ class ASTAnalyzer:
         self,
         node: Any,
         code_bytes: bytes,
-        lines: List[str],
+        lines: list[str],
         lang_id: str,
-        plugin: Optional[LanguagePlugin],
-        taint_rules: Dict[str, Set[str]],
-        functions: List[Dict[str, Any]],
-        imports: List[str],
-        calls: Set[str],
+        plugin: LanguagePlugin | None,
+        taint_rules: dict[str, set[str]],
+        functions: list[dict[str, Any]],
+        imports: list[str],
+        calls: set[str],
     ) -> None:
-        if node.type in {"import_statement", "import_from_statement", "preproc_include"}:
-            imp_text = code_bytes[node.start_byte:node.end_byte].decode("utf-8", errors="ignore").strip()
+        if node.type in {
+            "import_statement",
+            "import_from_statement",
+            "preproc_include",
+        }:
+            imp_text = (
+                code_bytes[node.start_byte : node.end_byte]
+                .decode("utf-8", errors="ignore")
+                .strip()
+            )
             imports.append(imp_text)
 
         if node.type == "call_expression":
             for child in node.children:
-                if child.type in {"identifier", "field_identifier", "property_identifier"}:
-                    calls.add(code_bytes[child.start_byte:child.end_byte].decode("utf-8", errors="ignore"))
+                if child.type in {
+                    "identifier",
+                    "field_identifier",
+                    "property_identifier",
+                }:
+                    calls.add(
+                        code_bytes[child.start_byte : child.end_byte].decode(
+                            "utf-8", errors="ignore"
+                        )
+                    )
 
         if plugin and plugin.is_function_node(node):
             func_name = plugin.extract_function_name(node, code_bytes)
             start_line = node.start_point[0] + 1
             end_line = node.end_point[0] + 1
-            snippet = code_bytes[node.start_byte:node.end_byte].decode("utf-8", errors="ignore")
+            snippet = code_bytes[node.start_byte : node.end_byte].decode(
+                "utf-8", errors="ignore"
+            )
 
             # Check for taint candidates inside this function block
-            candidates = self._detect_taint_candidates(snippet, start_line, taint_rules, lang_id)
+            candidates = self._detect_taint_candidates(
+                snippet, start_line, taint_rules, lang_id
+            )
 
-            functions.append({
-                "function_name": func_name,
-                "start_line": start_line,
-                "end_line": end_line,
-                "snippet": snippet,
-                "taint_candidates": candidates,
-            })
+            functions.append(
+                {
+                    "function_name": func_name,
+                    "start_line": start_line,
+                    "end_line": end_line,
+                    "snippet": snippet,
+                    "taint_candidates": candidates,
+                }
+            )
 
         for child in node.children:
-            self._traverse_node(child, code_bytes, lines, lang_id, plugin, taint_rules, functions, imports, calls)
+            self._traverse_node(
+                child,
+                code_bytes,
+                lines,
+                lang_id,
+                plugin,
+                taint_rules,
+                functions,
+                imports,
+                calls,
+            )
 
     def _detect_taint_candidates(
-        self, snippet: str, base_line: int, taint_rules: Dict[str, Set[str]], lang_id: str
-    ) -> List[Dict[str, Any]]:
-        candidates: List[Dict[str, Any]] = []
+        self,
+        snippet: str,
+        base_line: int,
+        taint_rules: dict[str, set[str]],
+        lang_id: str,
+    ) -> list[dict[str, Any]]:
+        candidates: list[dict[str, Any]] = []
         lines = snippet.split("\n")
 
         sources_found = set()
@@ -106,32 +158,38 @@ class ASTAnalyzer:
             for sink in taint_rules.get("sinks", set()):
                 if sink in line:
                     # Check if sanitized
-                    is_sanitized = any(san in line for san in taint_rules.get("sanitizers", set()))
-                    sinks_found.append({
-                        "sink": sink,
-                        "line_number": line_num,
-                        "line_text": line.strip(),
-                        "is_sanitized": is_sanitized,
-                    })
+                    is_sanitized = any(
+                        san in line for san in taint_rules.get("sanitizers", set())
+                    )
+                    sinks_found.append(
+                        {
+                            "sink": sink,
+                            "line_number": line_num,
+                            "line_text": line.strip(),
+                            "is_sanitized": is_sanitized,
+                        }
+                    )
 
         for sf in sinks_found:
-            candidates.append({
-                "sink": sf["sink"],
-                "sources_in_scope": list(sources_found),
-                "line_number": sf["line_number"],
-                "line_text": sf["line_text"],
-                "is_sanitized": sf["is_sanitized"],
-            })
+            candidates.append(
+                {
+                    "sink": sf["sink"],
+                    "sources_in_scope": list(sources_found),
+                    "line_number": sf["line_number"],
+                    "line_text": sf["line_text"],
+                    "is_sanitized": sf["is_sanitized"],
+                }
+            )
 
         return candidates
 
     def _heuristic_parse(
-        self, content: str, lang_id: str, taint_rules: Dict[str, Set[str]]
-    ) -> List[Dict[str, Any]]:
+        self, content: str, lang_id: str, taint_rules: dict[str, set[str]]
+    ) -> list[dict[str, Any]]:
         """Fallback lightweight AST extraction when tree-sitter C-binding is not compiled for a specific language."""
         lines = content.split("\n")
-        functions: List[Dict[str, Any]] = []
-        current_func: Optional[Dict[str, Any]] = None
+        functions: list[dict[str, Any]] = []
+        current_func: dict[str, Any] | None = None
 
         for idx, line in enumerate(lines):
             line_num = idx + 1
@@ -146,8 +204,14 @@ class ASTAnalyzer:
                 is_func_start = True
                 func_name = stripped[4:].split("(")[0].strip()
             elif lang_id in {"c", "cpp", "java", "javascript", "typescript"}:
-                if ("(" in stripped and ")" in stripped and ("{" in stripped or stripped.endswith(";"))
-                    and not stripped.startswith("if") and not stripped.startswith("for") and not stripped.startswith("while")):
+                if (
+                    "(" in stripped
+                    and ")" in stripped
+                    and ("{" in stripped or stripped.endswith(";"))
+                    and not stripped.startswith("if")
+                    and not stripped.startswith("for")
+                    and not stripped.startswith("while")
+                ):
                     is_func_start = True
                     parts = stripped.split("(")
                     if parts:
@@ -158,9 +222,14 @@ class ASTAnalyzer:
             if is_func_start:
                 if current_func:
                     current_func["end_line"] = line_num - 1
-                    current_func["snippet"] = "\n".join(lines[current_func["start_line"] - 1 : current_func["end_line"]])
+                    current_func["snippet"] = "\n".join(
+                        lines[current_func["start_line"] - 1 : current_func["end_line"]]
+                    )
                     current_func["taint_candidates"] = self._detect_taint_candidates(
-                        current_func["snippet"], current_func["start_line"], taint_rules, lang_id
+                        current_func["snippet"],
+                        current_func["start_line"],
+                        taint_rules,
+                        lang_id,
                     )
                     functions.append(current_func)
                 current_func = {
@@ -174,20 +243,29 @@ class ASTAnalyzer:
 
         if current_func:
             current_func["end_line"] = len(lines)
-            current_func["snippet"] = "\n".join(lines[current_func["start_line"] - 1 : current_func["end_line"]])
+            current_func["snippet"] = "\n".join(
+                lines[current_func["start_line"] - 1 : current_func["end_line"]]
+            )
             current_func["taint_candidates"] = self._detect_taint_candidates(
-                current_func["snippet"], current_func["start_line"], taint_rules, lang_id
+                current_func["snippet"],
+                current_func["start_line"],
+                taint_rules,
+                lang_id,
             )
             functions.append(current_func)
 
         # If no functions found, treat entire file as global code block
         if not functions and content.strip():
-            functions.append({
-                "function_name": "__global_scope__",
-                "start_line": 1,
-                "end_line": len(lines),
-                "snippet": content,
-                "taint_candidates": self._detect_taint_candidates(content, 1, taint_rules, lang_id),
-            })
+            functions.append(
+                {
+                    "function_name": "__global_scope__",
+                    "start_line": 1,
+                    "end_line": len(lines),
+                    "snippet": content,
+                    "taint_candidates": self._detect_taint_candidates(
+                        content, 1, taint_rules, lang_id
+                    ),
+                }
+            )
 
         return functions

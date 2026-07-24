@@ -1,13 +1,15 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 from core.llm.prompts.verification import _estimate_tokens, _truncate_code
+
 
 def build_chat_prompt(
     question: str,
     active_code: str,
     lang_id: str,
-    rag_context: Dict[str, Any],
-    history: Optional[List[Dict[str, str]]] = None,
-) -> Dict[str, Any]:
+    rag_context: dict[str, Any],
+    history: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
     """Construct grounded prompt for interactive AI Chat questions."""
     system_prompt = (
         "You are an AI Security Assistant pair programming with the user inside the Secure Code Forensics IDE. "
@@ -26,7 +28,9 @@ def build_chat_prompt(
     )
 
     if history:
-        hist_str = "\n".join(f"User: {h.get('user', '')}\nAI: {h.get('ai', '')}" for h in history[-3:])
+        hist_str = "\n".join(
+            f"User: {h.get('user', '')}\nAI: {h.get('ai', '')}" for h in history[-3:]
+        )
         context_header += f"\n[Recent Conversation]\n{hist_str}\n"
 
     user_prompt = f"{context_header}\nUser Question: {question}\n\nAI Answer:"

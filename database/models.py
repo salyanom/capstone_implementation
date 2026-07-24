@@ -5,7 +5,7 @@ import os
 import sqlite3
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 class ScanRepository:
@@ -20,11 +20,14 @@ class ScanRepository:
         return conn
 
     def _init_db(self):
-        os.makedirs(os.path.dirname(self.db_path), exist_ok=True) if os.path.dirname(self.db_path) else None
+        (
+            os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+            if os.path.dirname(self.db_path)
+            else None
+        )
         with self._connect() as conn:
             cursor = conn.cursor()
-            cursor.execute(
-                """
+            cursor.execute("""
                 CREATE TABLE IF NOT EXISTS scan_sessions (
                     scan_id TEXT PRIMARY KEY,
                     created_at TEXT NOT NULL,
@@ -32,10 +35,8 @@ class ScanRepository:
                     file_count INTEGER NOT NULL,
                     report_json TEXT NOT NULL
                 )
-                """
-            )
-            cursor.execute(
-                """
+                """)
+            cursor.execute("""
                 CREATE TABLE IF NOT EXISTS vulnerabilities (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     scan_id TEXT NOT NULL,
@@ -53,10 +54,8 @@ class ScanRepository:
                     patch_text TEXT,
                     FOREIGN KEY(scan_id) REFERENCES scan_sessions(scan_id)
                 )
-                """
-            )
-            cursor.execute(
-                """
+                """)
+            cursor.execute("""
                 CREATE TABLE IF NOT EXISTS feedback (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     scan_id TEXT NOT NULL,
@@ -67,14 +66,19 @@ class ScanRepository:
                     FOREIGN KEY(scan_id) REFERENCES scan_sessions(scan_id),
                     FOREIGN KEY(vulnerability_id) REFERENCES vulnerabilities(id)
                 )
-                """
+                """)
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_vulnerabilities_scan_id ON vulnerabilities(scan_id)"
             )
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_vulnerabilities_scan_id ON vulnerabilities(scan_id)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_feedback_scan_id ON feedback(scan_id)")
-            cursor.execute("CREATE INDEX IF NOT EXISTS idx_scan_sessions_created_at ON scan_sessions(created_at DESC)")
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_feedback_scan_id ON feedback(scan_id)"
+            )
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_scan_sessions_created_at ON scan_sessions(created_at DESC)"
+            )
             conn.commit()
 
-    def save_scan(self, query_text: str, report: Dict[str, Any]) -> str:
+    def save_scan(self, query_text: str, report: dict[str, Any]) -> str:
         scan_id = report.get("scan_id") or str(uuid.uuid4())
         created_at = datetime.utcnow().isoformat()
         vulnerabilities = report.get("vulnerabilities", [])
@@ -124,7 +128,13 @@ class ScanRepository:
 
         return scan_id
 
-    def add_feedback(self, scan_id: str, vulnerability_id: Optional[int], is_false_positive: bool, comment: str = ""):
+    def add_feedback(
+        self,
+        scan_id: str,
+        vulnerability_id: int | None,
+        is_false_positive: bool,
+        comment: str = "",
+    ):
         with self._connect() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -132,20 +142,28 @@ class ScanRepository:
                 INSERT INTO feedback(scan_id, vulnerability_id, is_false_positive, comment, created_at)
                 VALUES (?, ?, ?, ?, ?)
                 """,
-                (scan_id, vulnerability_id, 1 if is_false_positive else 0, comment, datetime.utcnow().isoformat()),
+                (
+                    scan_id,
+                    vulnerability_id,
+                    1 if is_false_positive else 0,
+                    comment,
+                    datetime.utcnow().isoformat(),
+                ),
             )
             conn.commit()
 
-    def get_scan(self, scan_id: str) -> Optional[Dict[str, Any]]:
+    def get_scan(self, scan_id: str) -> dict[str, Any] | None:
         with self._connect() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT report_json FROM scan_sessions WHERE scan_id = ?", (scan_id,))
+            cursor.execute(
+                "SELECT report_json FROM scan_sessions WHERE scan_id = ?", (scan_id,)
+            )
             row = cursor.fetchone()
             if not row:
                 return None
             return json.loads(row[0])
 
-    def list_scans(self, limit: int = 20) -> List[Dict[str, Any]]:
+    def list_scans(self, limit: int = 20) -> list[dict[str, Any]]:
         with self._connect() as conn:
             cursor = conn.cursor()
             cursor.execute(

@@ -3,10 +3,9 @@ from __future__ import annotations
 import json
 import os
 import threading
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-
-DEFAULT_CONFIG: Dict[str, Any] = {
+DEFAULT_CONFIG: dict[str, Any] = {
     "llm_provider": "ollama",
     "llm_model": "deepseek-coder:6.7b",
     "llm_endpoint": "http://localhost:11434/api/chat",
@@ -18,12 +17,18 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "qdrant_collection": "code_forensics_knowledge",
     "qdrant_timeout_sec": 30,
     "ignore_dirs": [
-        ".git", "venv", ".env", "node_modules", "build", "dist",
-        "__pycache__", ".idea", ".vscode", "qdrant_storage"
+        ".git",
+        "venv",
+        ".env",
+        "node_modules",
+        "build",
+        "dist",
+        "__pycache__",
+        ".idea",
+        ".vscode",
+        "qdrant_storage",
     ],
-    "supported_extensions": [
-        ".c", ".cpp", ".h", ".hpp", ".py", ".js", ".ts", ".java"
-    ],
+    "supported_extensions": [".c", ".cpp", ".h", ".hpp", ".py", ".js", ".ts", ".java"],
     "max_file_size_bytes": 1048576,
     "db_path": "database/forensics_ide.db",
     "log_level": "INFO",
@@ -36,25 +41,25 @@ DEFAULT_CONFIG: Dict[str, Any] = {
 class ConfigManager:
     """Thread-safe dynamic configuration manager for the Secure Code Forensics IDE."""
 
-    _instance: Optional["ConfigManager"] = None
+    _instance: ConfigManager | None = None
     _lock = threading.Lock()
 
-    def __init__(self, config_path: Optional[str] = None):
+    def __init__(self, config_path: str | None = None):
         self.root_dir = os.path.dirname(os.path.abspath(__file__))
         self.config_path = config_path or os.path.join(self.root_dir, "config.json")
-        self._data: Dict[str, Any] = dict(DEFAULT_CONFIG)
+        self._data: dict[str, Any] = dict(DEFAULT_CONFIG)
         self._data_lock = threading.Lock()
         self.load()
 
     @classmethod
-    def get_instance(cls, config_path: Optional[str] = None) -> "ConfigManager":
+    def get_instance(cls, config_path: str | None = None) -> ConfigManager:
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
                     cls._instance = ConfigManager(config_path)
         return cls._instance
 
-    def load(self) -> Dict[str, Any]:
+    def load(self) -> dict[str, Any]:
         with self._data_lock:
             source = "defaults"
             if os.path.exists(self.config_path):
@@ -65,20 +70,26 @@ class ConfigManager:
                             self._data.update(loaded)
                             source = "config.json"
                 except Exception as exc:
-                    print(f"[ConfigManager] Warning: Failed to load {self.config_path}: {exc}. Using defaults.")
+                    print(
+                        f"[ConfigManager] Warning: Failed to load {self.config_path}: {exc}. Using defaults."
+                    )
             else:
                 self._save_internal()
-            
+
             # Check environment variable overrides if explicitly set by system/user
-            env_endpoint = os.environ.get("LLM_ENDPOINT") or os.environ.get("OLLAMA_HOST")
+            env_endpoint = os.environ.get("LLM_ENDPOINT") or os.environ.get(
+                "OLLAMA_HOST"
+            )
             if env_endpoint and "http" in env_endpoint:
                 self._data["llm_endpoint"] = env_endpoint
                 source = f"Environment Variable ({env_endpoint})"
 
-            print(f"[ConfigManager] Loaded LLM endpoint from:\n{source} -> {self._data.get('llm_endpoint')}")
+            print(
+                f"[ConfigManager] Loaded LLM endpoint from:\n{source} -> {self._data.get('llm_endpoint')}"
+            )
             return dict(self._data)
 
-    def reload(self) -> Dict[str, Any]:
+    def reload(self) -> dict[str, Any]:
         """Reload configuration from disk into memory to ensure consistency across modules."""
         return self.load()
 
@@ -88,12 +99,18 @@ class ConfigManager:
 
     def _save_internal(self) -> bool:
         try:
-            os.makedirs(os.path.dirname(self.config_path), exist_ok=True) if os.path.dirname(self.config_path) else None
+            (
+                os.makedirs(os.path.dirname(self.config_path), exist_ok=True)
+                if os.path.dirname(self.config_path)
+                else None
+            )
             with open(self.config_path, "w", encoding="utf-8") as f:
                 json.dump(self._data, f, indent=2, ensure_ascii=False)
             return True
         except Exception as exc:
-            print(f"[ConfigManager] Error: Failed to save config to {self.config_path}: {exc}")
+            print(
+                f"[ConfigManager] Error: Failed to save config to {self.config_path}: {exc}"
+            )
             return False
 
     def get(self, key: str, default: Any = None) -> Any:
@@ -106,13 +123,13 @@ class ConfigManager:
             if auto_save:
                 self._save_internal()
 
-    def update(self, updates: Dict[str, Any], auto_save: bool = True) -> None:
+    def update(self, updates: dict[str, Any], auto_save: bool = True) -> None:
         with self._data_lock:
             self._data.update(updates)
             if auto_save:
                 self._save_internal()
 
-    def get_all(self) -> Dict[str, Any]:
+    def get_all(self) -> dict[str, Any]:
         with self._data_lock:
             return dict(self._data)
 
@@ -123,5 +140,9 @@ class ConfigManager:
 
     def is_supported_extension(self, ext: str) -> bool:
         with self._data_lock:
-            supported = set(self._data.get("supported_extensions", DEFAULT_CONFIG["supported_extensions"]))
+            supported = set(
+                self._data.get(
+                    "supported_extensions", DEFAULT_CONFIG["supported_extensions"]
+                )
+            )
             return ext.lower() in supported

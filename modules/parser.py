@@ -3,16 +3,16 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any
 
 from config_manager import ConfigManager
-from plugins import get_plugin_registry, LanguagePlugin
+from plugins import get_plugin_registry
 
 
 class ASTParserModule:
     """Multi-language AST Parser & Incremental Scanning Engine."""
 
-    def __init__(self, cache_dir: Optional[str] = None):
+    def __init__(self, cache_dir: str | None = None):
         self.config = ConfigManager.get_instance()
         self.registry = get_plugin_registry()
         self.cache_dir = cache_dir or os.path.join(
@@ -20,12 +20,13 @@ class ASTParserModule:
         )
         os.makedirs(self.cache_dir, exist_ok=True)
         self.cache_file = os.path.join(self.cache_dir, "incremental_ast_cache.json")
-        self._cache: Dict[str, Dict[str, Any]] = self._load_cache()
-        
+        self._cache: dict[str, dict[str, Any]] = self._load_cache()
+
         from core.parser.tree_sitter_parser import TreeSitterParser
+
         self.ts_parser = TreeSitterParser(self.registry)
 
-    def _load_cache(self) -> Dict[str, Dict[str, Any]]:
+    def _load_cache(self) -> dict[str, dict[str, Any]]:
         if os.path.exists(self.cache_file):
             try:
                 with open(self.cache_file, "r", encoding="utf-8") as f:
@@ -45,13 +46,15 @@ class ASTParserModule:
     def _compute_hash(text: str) -> str:
         return hashlib.sha256(text.encode("utf-8", errors="ignore")).hexdigest()
 
-    def scan_project(self, folder_path: str, force_reparse: bool = False) -> Dict[str, Any]:
+    def scan_project(
+        self, folder_path: str, force_reparse: bool = False
+    ) -> dict[str, Any]:
         """Recursively scan a project directory respecting ignore rules and incremental cache."""
         folder_path = os.path.abspath(folder_path)
         if not os.path.isdir(folder_path):
             return {"error": f"Directory not found: {folder_path}"}
 
-        results: Dict[str, Any] = {
+        results: dict[str, Any] = {
             "folder_path": folder_path,
             "files_scanned": 0,
             "files_from_cache": 0,
@@ -62,11 +65,14 @@ class ASTParserModule:
         }
 
         from core.scanner.repository_scanner import RepositoryScanner
+
         scanner = RepositoryScanner(self.config)
-        
+
         valid_files = scanner.get_files_to_scan(folder_path)
         for file_path in valid_files:
-            file_res = self.scan_file_incremental(file_path, force_reparse=force_reparse)
+            file_res = self.scan_file_incremental(
+                file_path, force_reparse=force_reparse
+            )
             results["files_scanned"] += 1
             if file_res.get("from_cache"):
                 results["files_from_cache"] += 1
@@ -84,7 +90,9 @@ class ASTParserModule:
         self._save_cache()
         return results
 
-    def scan_file_incremental(self, file_path: str, force_reparse: bool = False) -> Dict[str, Any]:
+    def scan_file_incremental(
+        self, file_path: str, force_reparse: bool = False
+    ) -> dict[str, Any]:
         """Parse a single file or instantly return cached AST analysis if unchanged."""
         file_path = os.path.abspath(file_path)
         try:
@@ -99,19 +107,24 @@ class ASTParserModule:
         # Check incremental cache
         if not force_reparse and file_path in self._cache:
             cached = self._cache[file_path]
-            if cached.get("content_hash") == content_hash and cached.get("mtime") == mtime:
+            if (
+                cached.get("content_hash") == content_hash
+                and cached.get("mtime") == mtime
+            ):
                 cached_res = dict(cached.get("analysis", {}))
                 cached_res["from_cache"] = True
                 return cached_res
 
         # Re-parse file
         from core.scanner.language_detector import LanguageDetector
+
         detector = LanguageDetector(self.registry)
         lang_id, plugin = detector.detect(file_path)
 
         from core.parser.ast_analyzer import ASTAnalyzer
+
         analyzer = ASTAnalyzer(self.ts_parser)
-        
+
         analysis = analyzer.parse_and_extract(content, lang_id, plugin, file_path)
         analysis["from_cache"] = False
         analysis["content_hash"] = content_hash
@@ -122,4 +135,3 @@ class ASTParserModule:
             "analysis": analysis,
         }
         return analysis
-

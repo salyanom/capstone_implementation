@@ -1,6 +1,7 @@
-from typing import Any, Dict, List, Set
+from typing import Any
 
 from core.knowledge.threat.loader import ThreatLoader
+
 
 class ThreatPreprocessor:
     """
@@ -11,15 +12,15 @@ class ThreatPreprocessor:
     def __init__(self, knowledge_dir: str):
         self.loader = ThreatLoader(knowledge_dir)
 
-    def load_and_preprocess(self) -> List[Dict[str, Any]]:
+    def load_and_preprocess(self) -> list[dict[str, Any]]:
         """Load and deduplicate threat intelligence records."""
-        records: List[Dict[str, Any]] = []
+        records: list[dict[str, Any]] = []
         records.extend(self.loader.load_owasp())
         records.extend(self.loader.load_nvd())
 
         # Deduplicate based on content hash
-        seen_hashes: Set[str] = set()
-        unique_records: List[Dict[str, Any]] = []
+        seen_hashes: set[str] = set()
+        unique_records: list[dict[str, Any]] = []
         for rec in records:
             h = rec["content_hash"]
             if h not in seen_hashes:

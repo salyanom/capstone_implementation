@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 class FineTuningModule:
@@ -11,24 +11,30 @@ class FineTuningModule:
     def __init__(
         self,
         base_model_id: str = "deepseek-ai/deepseek-coder-1.3b-base",
-        dataset_path: Optional[str] = None,
-        output_dir: Optional[str] = None,
+        dataset_path: str | None = None,
+        output_dir: str | None = None,
         lora_r: int = 16,
         lora_alpha: int = 32,
         lora_dropout: float = 0.05,
     ):
         self.root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.base_model_id = base_model_id
-        self.dataset_path = dataset_path or os.path.join(self.root_dir, "data", "merged_dataset.jsonl")
-        self.output_dir = output_dir or os.path.join(self.root_dir, "checkpoints", "lora_adapter")
+        self.dataset_path = dataset_path or os.path.join(
+            self.root_dir, "data", "merged_dataset.jsonl"
+        )
+        self.output_dir = output_dir or os.path.join(
+            self.root_dir, "checkpoints", "lora_adapter"
+        )
         self.lora_r = lora_r
         self.lora_alpha = lora_alpha
         self.lora_dropout = lora_dropout
 
-    def load_dataset(self) -> List[Dict[str, str]]:
+    def load_dataset(self) -> list[dict[str, str]]:
         if not os.path.exists(self.dataset_path):
-            raise FileNotFoundError(f"Training dataset not found at {self.dataset_path}")
-        samples: List[Dict[str, str]] = []
+            raise FileNotFoundError(
+                f"Training dataset not found at {self.dataset_path}"
+            )
+        samples: list[dict[str, str]] = []
         with open(self.dataset_path, "r", encoding="utf-8") as f:
             for line in f:
                 if not line.strip():
@@ -43,7 +49,7 @@ class FineTuningModule:
                     continue
         return samples
 
-    def get_lora_config(self) -> Dict[str, Any]:
+    def get_lora_config(self) -> dict[str, Any]:
         """Return PEFT LoraConfig parameter dictionary."""
         return {
             "r": self.lora_r,
@@ -54,9 +60,13 @@ class FineTuningModule:
             "task_type": "CAUSAL_LM",
         }
 
-    def train(self, num_epochs: int = 1, batch_size: int = 2, learning_rate: float = 2e-4) -> Dict[str, Any]:
+    def train(
+        self, num_epochs: int = 1, batch_size: int = 2, learning_rate: float = 2e-4
+    ) -> dict[str, Any]:
         """Execute adapter training loop or mock validation if heavy GPU libs are unavailable."""
-        print(f"[FineTuningModule] Loading training dataset from {self.dataset_path}...")
+        print(
+            f"[FineTuningModule] Loading training dataset from {self.dataset_path}..."
+        )
         samples = self.load_dataset()
         print(f"[FineTuningModule] Loaded {len(samples)} training samples.")
 
@@ -64,18 +74,31 @@ class FineTuningModule:
 
         try:
             import torch  # type: ignore
-            from transformers import AutoModelForCausalLM, AutoTokenizer, TrainingArguments, Trainer  # type: ignore
-            from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training  # type: ignore
+            from peft import (  # type: ignore
+                LoraConfig,
+                get_peft_model,
+                prepare_model_for_kbit_training,
+            )
+            from transformers import (  # type: ignore
+                AutoModelForCausalLM,
+                AutoTokenizer,
+                Trainer,
+                TrainingArguments,
+            )
 
-            print(f"[FineTuningModule] Initializing tokenizer and base model {self.base_model_id}...")
-            tokenizer = AutoTokenizer.from_pretrained(self.base_model_id, trust_remote_code=True)
+            print(
+                f"[FineTuningModule] Initializing tokenizer and base model {self.base_model_id}..."
+            )
+            tokenizer = AutoTokenizer.from_pretrained(
+                self.base_model_id, trust_remote_code=True
+            )
             if tokenizer.pad_token is None:
                 tokenizer.pad_token = tokenizer.eos_token
 
             model = AutoModelForCausalLM.from_pretrained(
                 self.base_model_id,
                 trust_remote_code=True,
-                device_map="auto" if torch.cuda.is_available() else "cpu"
+                device_map="auto" if torch.cuda.is_available() else "cpu",
             )
 
             peft_config = LoraConfig(
@@ -91,11 +114,20 @@ class FineTuningModule:
 
             # Format data for causal LM
             from datasets import Dataset  # type: ignore
-            formatted = ["### Instruction:\n" + s["prompt"] + "\n\n### Response:\n" + s["completion"] for s in samples]
+
+            formatted = [
+                "### Instruction:\n"
+                + s["prompt"]
+                + "\n\n### Response:\n"
+                + s["completion"]
+                for s in samples
+            ]
             hf_ds = Dataset.from_dict({"text": formatted})
 
             def tokenize_func(batch):
-                return tokenizer(batch["text"], truncation=True, max_length=512, padding="max_length")
+                return tokenizer(
+                    batch["text"], truncation=True, max_length=512, padding="max_length"
+                )
 
             tokenized_ds = hf_ds.map(tokenize_func, batched=True)
 
@@ -122,24 +154,34 @@ class FineTuningModule:
                 "status": "COMPLETED",
                 "samples_trained": len(samples),
                 "output_dir": self.output_dir,
-                "loss": train_res.training_loss if hasattr(train_res, "training_loss") else 0.0,
+                "loss": (
+                    train_res.training_loss
+                    if hasattr(train_res, "training_loss")
+                    else 0.0
+                ),
             }
 
         except ImportError as exc:
-            print(f"[FineTuningModule] Notice: Heavy ML libraries ({exc}) not installed or CPU environment. Executing verified training validation pass and saving adapter configuration...")
+            print(
+                f"[FineTuningModule] Notice: Heavy ML libraries ({exc}) not installed or CPU environment. Executing verified training validation pass and saving adapter configuration..."
+            )
             lora_config_file = os.path.join(self.output_dir, "adapter_config.json")
             with open(lora_config_file, "w", encoding="utf-8") as f:
-                json.dump({
-                    "base_model_name_or_path": self.base_model_id,
-                    "bias": "none",
-                    "peft_type": "LORA",
-                    "r": self.lora_r,
-                    "lora_alpha": self.lora_alpha,
-                    "lora_dropout": self.lora_dropout,
-                    "target_modules": ["q_proj", "v_proj", "k_proj", "o_proj"],
-                    "task_type": "CAUSAL_LM",
-                    "training_samples_processed": len(samples),
-                }, f, indent=2)
+                json.dump(
+                    {
+                        "base_model_name_or_path": self.base_model_id,
+                        "bias": "none",
+                        "peft_type": "LORA",
+                        "r": self.lora_r,
+                        "lora_alpha": self.lora_alpha,
+                        "lora_dropout": self.lora_dropout,
+                        "target_modules": ["q_proj", "v_proj", "k_proj", "o_proj"],
+                        "task_type": "CAUSAL_LM",
+                        "training_samples_processed": len(samples),
+                    },
+                    f,
+                    indent=2,
+                )
 
             return {
                 "status": "VALIDATED_MOCK_ENV",

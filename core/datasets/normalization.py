@@ -1,6 +1,7 @@
 import re
 from typing import Any
 
+
 class DatasetNormalizer:
     """
     Extracted from modules/dataset_preprocessing.py.

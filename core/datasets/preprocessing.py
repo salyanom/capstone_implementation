@@ -1,8 +1,9 @@
-import os
 import json
-from typing import Any, Dict, List, Set
+import os
+from typing import Any
 
 from core.datasets.loader import DatasetLoader
+
 
 class DatasetPreprocessor:
     """
@@ -14,19 +15,21 @@ class DatasetPreprocessor:
         self.data_dir = data_dir
         self.loader = DatasetLoader(root_dir, knowledge_dir)
 
-    def run_preprocessing_pipeline(self, extra_records: List[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def run_preprocessing_pipeline(
+        self, extra_records: list[dict[str, Any]] = None
+    ) -> dict[str, Any]:
         """Execute full normalization, deduplication, and export of training JSONL."""
         print("[DatasetPreprocessor] Starting dataset preprocessing pipeline...")
-        records: List[Dict[str, Any]] = []
+        records: list[dict[str, Any]] = []
         records.extend(self.loader.load_juliet())
         records.extend(self.loader.load_code_samples())
-        
+
         if extra_records:
             records.extend(extra_records)
 
         # Deduplicate
-        seen_hashes: Set[str] = set()
-        unique_records: List[Dict[str, Any]] = []
+        seen_hashes: set[str] = set()
+        unique_records: list[dict[str, Any]] = []
         for rec in records:
             h = rec["content_hash"]
             if h not in seen_hashes:
@@ -42,14 +45,23 @@ class DatasetPreprocessor:
                     f"Analyze the following {rec['source']} sample ({rec['cwe']}) for security issues and return JSON:\n"
                     f"Code/Text:\n{rec['cleaned_code']}\n\nRespond only with JSON."
                 )
-                completion = json.dumps({
-                    "vulnerabilities": [{
-                        "type": rec["cwe"],
-                        "cve": rec["cve"],
-                        "description": rec["description"],
-                    }],
-                    "suggested_patch": "Review input boundaries and apply sanitization." if rec["source"] in {"Juliet", "CodeSample"} else ""
-                }, ensure_ascii=False)
+                completion = json.dumps(
+                    {
+                        "vulnerabilities": [
+                            {
+                                "type": rec["cwe"],
+                                "cve": rec["cve"],
+                                "description": rec["description"],
+                            }
+                        ],
+                        "suggested_patch": (
+                            "Review input boundaries and apply sanitization."
+                            if rec["source"] in {"Juliet", "CodeSample"}
+                            else ""
+                        ),
+                    },
+                    ensure_ascii=False,
+                )
 
                 row = {
                     "prompt": prompt,
@@ -60,12 +72,14 @@ class DatasetPreprocessor:
                         "cve": rec["cve"],
                         "title": rec["title"],
                         "content_hash": rec["content_hash"],
-                    }
+                    },
                 }
                 out.write(json.dumps(row, ensure_ascii=False) + "\n")
                 count += 1
 
-        print(f"[DatasetPreprocessor] Successfully preprocessed and wrote {count} records to {merged_path}.")
+        print(
+            f"[DatasetPreprocessor] Successfully preprocessed and wrote {count} records to {merged_path}."
+        )
         return {
             "total_raw": len(records),
             "unique_records": len(unique_records),

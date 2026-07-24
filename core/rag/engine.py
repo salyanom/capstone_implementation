@@ -1,21 +1,28 @@
 from __future__ import annotations
+
 import os
-from typing import Any, Dict, List
+from typing import Any
 
 import numpy as np
 
-from core.knowledge.vector_store.vector_db import VectorDB
 from core.knowledge.embeddings.embedding_generator import EmbeddingGenerator
+from core.knowledge.vector_store.vector_db import VectorDB
+
 
 class RAGEngine:
     """Dedicated RAG Engine for semantic vector search and threat intelligence context retrieval."""
 
     def __init__(self):
-        data_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")
+        data_dir = os.path.join(
+            os.path.dirname(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            ),
+            "data",
+        )
         self.vector_db = VectorDB(data_dir)
         self.embedding_generator = EmbeddingGenerator()
 
-    def search(self, query_text: str, top_k: int = 5) -> List[Dict[str, Any]]:
+    def search(self, query_text: str, top_k: int = 5) -> list[dict[str, Any]]:
         """Perform semantic search across vector database and return top-ranked context items."""
         vectors, metadata = self.vector_db.get_index_vectors_and_meta()
         if vectors is None or len(metadata) == 0 or len(vectors) == 0:
@@ -30,7 +37,7 @@ class RAGEngine:
         similarities = np.dot(vectors, query_vec)
         top_indices = np.argsort(similarities)[::-1][:top_k]
 
-        results: List[Dict[str, Any]] = []
+        results: list[dict[str, Any]] = []
         for idx in top_indices:
             score = float(similarities[idx])
             if score <= 0.05:
@@ -41,7 +48,7 @@ class RAGEngine:
 
         return results
 
-    def retrieve(self, candidate: Dict[str, Any], lang_id: str) -> Dict[str, Any]:
+    def retrieve(self, candidate: dict[str, Any], lang_id: str) -> dict[str, Any]:
         """Retrieve structured CWE, CVE, PrimeVul example, and OWASP recommendation given an AST finding."""
         sink = candidate.get("sink", "")
         line_text = candidate.get("line_text", "")

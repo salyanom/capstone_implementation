@@ -1,10 +1,20 @@
 import json
 import time
-import urllib.request
 import urllib.error
-from typing import Any, Dict, Generator
+import urllib.request
+from typing import Any
 
-def infer(endpoint: str, model: str, prompt_data: Dict[str, Any], timeout: float, temp: float, max_tokens: int, retries: int, parse_func) -> Dict[str, Any]:
+
+def infer(
+    endpoint: str,
+    model: str,
+    prompt_data: dict[str, Any],
+    timeout: float,
+    temp: float,
+    max_tokens: int,
+    retries: int,
+    parse_func,
+) -> dict[str, Any]:
     payload = {
         "model": model,
         "messages": [
@@ -20,15 +30,23 @@ def infer(endpoint: str, model: str, prompt_data: Dict[str, Any], timeout: float
 
     for attempt in range(retries + 1):
         try:
-            req = urllib.request.Request(endpoint, data=data_bytes, headers={"Content-Type": "application/json"})
+            req = urllib.request.Request(
+                endpoint, data=data_bytes, headers={"Content-Type": "application/json"}
+            )
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 resp_json = json.loads(resp.read().decode("utf-8"))
                 choices = resp_json.get("choices", [])
-                content = choices[0].get("message", {}).get("content", "") if choices else ""
+                content = (
+                    choices[0].get("message", {}).get("content", "") if choices else ""
+                )
                 return parse_func(content, model)
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             last_error = str(exc)
-            print(f"[OpenAIProvider] Attempt {attempt+1}/{retries+1} failed: {last_error}")
+            print(
+                f"[OpenAIProvider] Attempt {attempt+1}/{retries+1} failed: {last_error}"
+            )
             time.sleep(0.5)
 
-    raise Exception(f"OpenAI-compatible backend at {endpoint} unreachable after {retries+1} attempts ({last_error}).")
+    raise Exception(
+        f"OpenAI-compatible backend at {endpoint} unreachable after {retries+1} attempts ({last_error})."
+    )

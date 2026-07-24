@@ -10,8 +10,8 @@ The script scans `code_samples/`, `tree-sitter-c/examples` and `knowledge/juliet
 and emits instructive prompt/completion templates suitable for an instruction-following fine-tune dataset.
 """
 
-import os
 import json
+import os
 from glob import glob
 
 ROOT = os.path.dirname(os.path.dirname(__file__))
@@ -40,16 +40,10 @@ Code:
 Please respond only with the JSON object.
 """
 
-    completion = {
-        "vulnerabilities": [],
-        "suggested_patch": ""
-    }
+    completion = {"vulnerabilities": [], "suggested_patch": ""}
 
-    return {
-        "prompt": prompt,
-        "completion": completion,
-        "meta": {"source": path}
-    }
+    return {"prompt": prompt, "completion": completion, "meta": {"source": path}}
+
 
 def make_juliet_examples(juliet_path):
     examples = []
@@ -84,20 +78,13 @@ Code:
 
 """
 
-        completion = {
-            "cwe": "",
-            "explanation": "",
-            "patch": ""
-        }
+        completion = {"cwe": "", "explanation": "", "patch": ""}
 
         examples.append(
             {
                 "prompt": prompt,
                 "completion": completion,
-                "meta": {
-                    "source": juliet_path,
-                    "case": title
-                }
+                "meta": {"source": juliet_path, "case": title},
             }
         )
 

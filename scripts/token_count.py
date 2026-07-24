@@ -5,14 +5,22 @@ Usage:
 
 Writes `data/token_counts.json` with summary and per-example token counts.
 """
+
 import argparse
 import json
 import os
+
 from transformers import AutoTokenizer
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--model", required=True, help="Hugging Face model id or local tokenizer path")
-parser.add_argument("--input", required=True, help="JSONL input file with `prompt` and optional `completion` fields")
+parser.add_argument(
+    "--model", required=True, help="Hugging Face model id or local tokenizer path"
+)
+parser.add_argument(
+    "--input",
+    required=True,
+    help="JSONL input file with `prompt` and optional `completion` fields",
+)
 args = parser.parse_args()
 
 tokenizer = AutoTokenizer.from_pretrained(args.model, use_fast=True)
@@ -30,7 +38,13 @@ with open(args.input, "r", encoding="utf-8") as f:
         out["total_tokens"] += ct
 
 os.makedirs(os.path.dirname(args.input), exist_ok=True)
-with open(os.path.join(os.path.dirname(args.input), "token_counts.json"), "w", encoding="utf-8") as wf:
+with open(
+    os.path.join(os.path.dirname(args.input), "token_counts.json"),
+    "w",
+    encoding="utf-8",
+) as wf:
     json.dump(out, wf, indent=2)
 
-print(f"Processed {out['total_examples']} examples, total tokens: {out['total_tokens']}")
+print(
+    f"Processed {out['total_examples']} examples, total tokens: {out['total_tokens']}"
+)

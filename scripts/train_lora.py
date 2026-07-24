@@ -1,22 +1,26 @@
 import argparse
 
-from datasets import load_dataset
-from transformers import (
-    AutoTokenizer,
-    AutoModelForCausalLM,
-    TrainingArguments,
-    Trainer,
-)
-from peft import LoraConfig, get_peft_model
 import torch
+from datasets import load_dataset
+from peft import LoraConfig, get_peft_model
+from transformers import (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    Trainer,
+    TrainingArguments,
+)
 
 MODEL_ID = "deepseek-ai/deepseek-coder-6.7b-instruct"
 DEFAULT_INPUT = "data/merged_dataset.jsonl"
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--input", default=DEFAULT_INPUT, help="Merged JSONL dataset to train on")
-parser.add_argument("--output", default="outputs/lora_final", help="Directory for the trained adapter")
+parser.add_argument(
+    "--input", default=DEFAULT_INPUT, help="Merged JSONL dataset to train on"
+)
+parser.add_argument(
+    "--output", default="outputs/lora_final", help="Directory for the trained adapter"
+)
 args = parser.parse_args()
 
 dataset = load_dataset(
@@ -25,12 +29,15 @@ dataset = load_dataset(
     split="train",
 )
 
-dataset = dataset.filter(lambda example: bool(str(example.get("completion", "")).strip()))
+dataset = dataset.filter(
+    lambda example: bool(str(example.get("completion", "")).strip())
+)
 
 tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
 
 if tokenizer.pad_token is None:
     tokenizer.pad_token = tokenizer.eos_token
+
 
 def preprocess(example):
     text = f"### Instruction:\n{example['prompt']}\n\n### Response:\n{example['completion']}"
@@ -42,6 +49,7 @@ def preprocess(example):
     )
     tokens["labels"] = tokens["input_ids"].copy()
     return tokens
+
 
 dataset = dataset.map(preprocess)
 

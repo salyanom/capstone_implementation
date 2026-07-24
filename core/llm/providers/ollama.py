@@ -1,10 +1,21 @@
 import json
 import time
-import urllib.request
 import urllib.error
-from typing import Any, Dict, Generator
+import urllib.request
+from collections.abc import Generator
+from typing import Any
 
-def infer(endpoint: str, model: str, prompt_data: Dict[str, Any], timeout: float, temp: float, max_tokens: int, retries: int, parse_func) -> Dict[str, Any]:
+
+def infer(
+    endpoint: str,
+    model: str,
+    prompt_data: dict[str, Any],
+    timeout: float,
+    temp: float,
+    max_tokens: int,
+    retries: int,
+    parse_func,
+) -> dict[str, Any]:
     payload = {
         "model": model,
         "messages": [
@@ -21,20 +32,28 @@ def infer(endpoint: str, model: str, prompt_data: Dict[str, Any], timeout: float
 
     for attempt in range(retries + 1):
         try:
-            req = urllib.request.Request(endpoint, data=data_bytes, headers={"Content-Type": "application/json"})
+            req = urllib.request.Request(
+                endpoint, data=data_bytes, headers={"Content-Type": "application/json"}
+            )
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 resp_json = json.loads(resp.read().decode("utf-8"))
                 msg_content = resp_json.get("message", {}).get("content", "")
                 return parse_func(msg_content, model)
         except Exception as exc:
-            import traceback
-            last_error = f"{exc.__class__.__name__}: {str(exc)}"
-            print(f"[OllamaProvider] Attempt {attempt+1}/{retries+1} failed: {last_error}")
+            last_error = f"{exc.__class__.__name__}: {exc!s}"
+            print(
+                f"[OllamaProvider] Attempt {attempt+1}/{retries+1} failed: {last_error}"
+            )
             time.sleep(0.5)
 
-    raise Exception(f"Ollama backend at {endpoint} unreachable after {retries+1} attempts ({last_error}).")
+    raise Exception(
+        f"Ollama backend at {endpoint} unreachable after {retries+1} attempts ({last_error})."
+    )
 
-def stream(endpoint: str, model: str, prompt_data: Dict[str, Any]) -> Generator[str, None, None]:
+
+def stream(
+    endpoint: str, model: str, prompt_data: dict[str, Any]
+) -> Generator[str, None, None]:
     payload = {
         "model": model,
         "messages": [
@@ -44,8 +63,10 @@ def stream(endpoint: str, model: str, prompt_data: Dict[str, Any]) -> Generator[
         "stream": True,
     }
     data_bytes = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(endpoint, data=data_bytes, headers={"Content-Type": "application/json"})
-    
+    req = urllib.request.Request(
+        endpoint, data=data_bytes, headers={"Content-Type": "application/json"}
+    )
+
     with urllib.request.urlopen(req) as response:
         for line in response:
             if line:

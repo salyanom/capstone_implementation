@@ -1,5 +1,5 @@
-import numpy as np # type: ignore
-from typing import List, Optional
+import numpy as np  # type: ignore
+
 
 class EmbeddingGenerator:
     """
@@ -15,21 +15,26 @@ class EmbeddingGenerator:
     def _init_model(self):
         try:
             from sentence_transformers import SentenceTransformer  # type: ignore
+
             self._model = SentenceTransformer(self.model_name)
         except Exception as exc:
-            print(f"[EmbeddingGenerator] Notice: sentence-transformers lightweight mode ({exc}). Using TF-IDF/Hash embedding fallback.")
+            print(
+                f"[EmbeddingGenerator] Notice: sentence-transformers lightweight mode ({exc}). Using TF-IDF/Hash embedding fallback."
+            )
             self._model = None
 
-    def encode(self, texts: List[str]) -> np.ndarray:
+    def encode(self, texts: list[str]) -> np.ndarray:
         """Encode a list of text strings into normalized vectors."""
         if not texts:
             return np.zeros((0, 384), dtype=np.float32)
-            
+
         if self._model is not None:
             try:
-                vectors = self._model.encode(texts, normalize_embeddings=True, show_progress_bar=False)
+                vectors = self._model.encode(
+                    texts, normalize_embeddings=True, show_progress_bar=False
+                )
                 return np.array(vectors, dtype=np.float32)
-            except Exception as e:
+            except Exception:
                 pass
 
         # Lightweight hash/frequency vector embedding fallback if sentence-transformers is offline

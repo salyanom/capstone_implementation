@@ -1,10 +1,11 @@
-import os
-import json
 import hashlib
+import json
+import os
 from glob import glob
-from typing import Any, Dict, List
+from typing import Any
 
 from core.datasets.normalization import DatasetNormalizer
+
 
 class DatasetLoader:
     """
@@ -20,9 +21,9 @@ class DatasetLoader:
     def _compute_hash(text: str) -> str:
         return hashlib.sha256(text.encode("utf-8", errors="ignore")).hexdigest()
 
-    def load_juliet(self) -> List[Dict[str, Any]]:
+    def load_juliet(self) -> list[dict[str, Any]]:
         juliet_path = os.path.join(self.knowledge_dir, "juliet.json")
-        records: List[Dict[str, Any]] = []
+        records: list[dict[str, Any]] = []
         if not os.path.exists(juliet_path):
             return records
         try:
@@ -30,28 +31,32 @@ class DatasetLoader:
                 data = json.load(f)
             seq = data if isinstance(data, list) else [data]
             for item in seq:
-                code = DatasetNormalizer.clean_code(item.get("code") or item.get("source") or item.get("snippet") or "")
+                code = DatasetNormalizer.clean_code(
+                    item.get("code") or item.get("source") or item.get("snippet") or ""
+                )
                 if len(code) < 15:
                     continue
                 title = item.get("title") or item.get("id") or "juliet_case"
                 desc = item.get("description") or item.get("summary") or ""
                 cwe = DatasetNormalizer.normalize_cwe(item.get("cwe") or title)
-                records.append({
-                    "source": "Juliet",
-                    "cwe": cwe,
-                    "cve": "Unknown",
-                    "cleaned_code": code,
-                    "description": desc,
-                    "title": title,
-                    "content_hash": self._compute_hash(code),
-                })
+                records.append(
+                    {
+                        "source": "Juliet",
+                        "cwe": cwe,
+                        "cve": "Unknown",
+                        "cleaned_code": code,
+                        "description": desc,
+                        "title": title,
+                        "content_hash": self._compute_hash(code),
+                    }
+                )
         except Exception as exc:
             print(f"[DatasetLoader] Error loading Juliet: {exc}")
         return records
 
-    def load_code_samples(self) -> List[Dict[str, Any]]:
+    def load_code_samples(self) -> list[dict[str, Any]]:
         code_dir = os.path.join(self.root_dir, "code_samples")
-        records: List[Dict[str, Any]] = []
+        records: list[dict[str, Any]] = []
         if not os.path.isdir(code_dir):
             return records
         for ext in ("*.c", "*.cpp", "*.py", "*.js", "*.ts", "*.java"):
@@ -61,15 +66,17 @@ class DatasetLoader:
                         code = DatasetNormalizer.clean_code(f.read())
                     if len(code) < 15:
                         continue
-                    records.append({
-                        "source": "CodeSample",
-                        "cwe": "Unknown",
-                        "cve": "Unknown",
-                        "cleaned_code": code,
-                        "description": f"Sample from {os.path.basename(path)}",
-                        "title": os.path.basename(path),
-                        "content_hash": self._compute_hash(code),
-                    })
+                    records.append(
+                        {
+                            "source": "CodeSample",
+                            "cwe": "Unknown",
+                            "cve": "Unknown",
+                            "cleaned_code": code,
+                            "description": f"Sample from {os.path.basename(path)}",
+                            "title": os.path.basename(path),
+                            "content_hash": self._compute_hash(code),
+                        }
+                    )
                 except Exception:
                     continue
         return records
