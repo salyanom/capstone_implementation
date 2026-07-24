@@ -231,14 +231,7 @@ class SecureCodeForensicsIDE(tk.Tk):
         from core.orchestration.pipeline import SecurityPipeline
         self.pipeline = SecurityPipeline()
         self.config_mgr = ConfigManager.get_instance()
-        
-        from modules.persistence import PersistenceModule
-        self.persistence = PersistenceModule.get_instance()
-        
-        from modules.llm_engine import LLMEngine, LLMBackendOfflineError
-        from modules.prompt_builder import PromptBuilderModule
-        self.prompt_builder = PromptBuilderModule()
-        self.llm_engine = LLMEngine(self.prompt_builder)
+        from modules.llm_engine import LLMBackendOfflineError
 
         # State
         self.current_project_folder: Optional[str] = None
@@ -849,7 +842,7 @@ class SecureCodeForensicsIDE(tk.Tk):
         self.current_project_folder = os.path.abspath(folder)
         short = os.path.basename(self.current_project_folder)
         self._folder_lbl.configure(text=short)
-        self.current_project_id = self.persistence.register_or_get_project(self.current_project_folder)
+        self.current_project_id = self.pipeline.persistence.register_or_get_project(self.current_project_folder)
         self._populate_file_tree(self.current_project_folder)
         self._log("Opened: " + self.current_project_folder, "INFO")
         self._set_status(f"Project: {self.current_project_folder}", short)
@@ -975,7 +968,7 @@ class SecureCodeForensicsIDE(tk.Tk):
         if not hasattr(self, "history_table"):
             return
         self.history_table.delete(*self.history_table.get_children())
-        history = self.persistence.list_scan_history(self.current_project_id)
+        history = self.pipeline.persistence.list_scan_history(self.current_project_id)
         for h in history:
             ts = h.get("timestamp", "")[:19].replace("T", " ")
             self.history_table.insert("", "end",
@@ -1166,7 +1159,7 @@ class SecureCodeForensicsIDE(tk.Tk):
         vals = self.history_table.item(sel[0], "values")
         if vals:
             scan_id = int(vals[0])
-            loaded = self.persistence.get_scan_vulnerabilities(scan_id)
+            loaded = self.pipeline.persistence.get_scan_vulnerabilities(scan_id)
             self.vulnerabilities_list = loaded
             self._refresh_problems_table()
             self._switch_bottom_tab("problems")
@@ -1215,7 +1208,7 @@ class SecureCodeForensicsIDE(tk.Tk):
         rag_ctx = (self.active_finding.get("correlated_item", {}).get("rag_context", {})
                    if self.active_finding else {})
 
-        conn = self.llm_engine.check_connection()
+        conn = self.pipeline.llm_engine.check_connection()
         if conn.get("status") != "ONLINE":
             self._chat_display.configure(state=tk.NORMAL)
             self._chat_display.insert(tk.END,
@@ -1227,17 +1220,17 @@ class SecureCodeForensicsIDE(tk.Tk):
 
         def run_chat():
             try:
-                prompt = self.prompt_builder.build_chat_prompt(question, code_ctx, "c", rag_ctx)
+                prompt = self.pipeline.prompt_builder.build_chat_prompt(question, code_ctx, "c", rag_ctx)
                 self._chat_display.configure(state=tk.NORMAL)
                 self._chat_display.insert(tk.END, "\nAssistant\n  ", "ai_tag")
-                for token in self.llm_engine.stream_chat(prompt):
+                for token in self.pipeline.llm_engine.stream_chat(prompt):
                     self._chat_display.insert(tk.END, token)
                     self._chat_display.see(tk.END)
                 self._chat_display.insert(tk.END, "\n")
                 self._chat_display.see(tk.END)
                 self._chat_display.configure(state=tk.DISABLED)
                 if self.current_project_id:
-                    self.persistence.save_chat_message(
+                    self.pipeline.persistence.save_chat_message(
                         self.current_project_id, question, "", {"file": self.active_file_path})
             except LLMBackendOfflineError as exc:
                 self._chat_display.configure(state=tk.NORMAL)
