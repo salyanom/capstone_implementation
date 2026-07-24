@@ -15,9 +15,9 @@ flowchart TD
         Pipeline --> Scanner(RepositoryScanner)
         Scanner --> Parser(TreeSitterParser)
         Parser --> AST(ASTAnalyzer)
-        AST --> LLM(LLM Inference Client)
-        LLM --> RAG(RAG Engine)
-        RAG --> Categorization(Categorization Agent)
+        AST --> RAG(RAG Engine)
+        RAG --> LLM(LLM Inference Client)
+        LLM --> Categorization(Categorization Agent)
         Categorization --> Validation(Validation Agent)
         Validation --> Explainability(Explainability Agent)
         Explainability --> Refactoring(Advisory Refactoring Agent)
@@ -69,11 +69,11 @@ The domain-specific AI logic is divided into explicit agents inside `core/forens
 
 ## Migration History
 
-- **Phase 0**: Monolithic implementation utilizing `agents/` and `services/`.
-- **Phase 1**: Migrated Knowledge Base and RAG embeddings to isolated `core/knowledge/` and `core/datasets/`.
-- **Phase 2**: Replaced heuristic regex parsing with genuine `tree-sitter` native grammars (`core/parser/`).
-- **Phase 3**: Extracted LLM, Prompts, and explicit AI Agents into `core/forensics/`.
-- **Phase 4**: Decoupled UI, persistence, and entry points, deleting the deprecated `agents/` and `services/` architecture.
+- **Phase 0**: Orchestration (`SecurityPipeline`)
+- **Phase 1**: Scanner & Parser extraction
+- **Phase 2**: Knowledge Base / Dataset separation
+- **Phase 3**: LLM, RAG & Agentic Forensics
+- **Phase 4**: UI, Persistence & Cleanup
 
 ## Extension Guide
 
