@@ -30,7 +30,7 @@ dataset = load_dataset(
 )
 
 dataset = dataset.filter(
-    lambda example: bool(str(example.get("completion", "")).strip())
+    lambda example: "messages" in example and len(example["messages"]) >= 2
 )
 
 tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
@@ -40,7 +40,12 @@ if tokenizer.pad_token is None:
 
 
 def preprocess(example):
-    text = f"### Instruction:\n{example['prompt']}\n\n### Response:\n{example['completion']}"
+    # Apply ChatML template supported by instruction-tuned models like DeepSeek
+    text = tokenizer.apply_chat_template(
+        example["messages"],
+        tokenize=False,
+        add_generation_prompt=False,
+    )
     tokens = tokenizer(
         text,
         truncation=True,

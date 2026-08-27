@@ -76,3 +76,5 @@ Activate.ps1/
 data/ingestion_report.json
 data/ingestion_state.json
 data/security_examples_manifest.json
+
+data/finetune_export/
