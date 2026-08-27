@@ -2,7 +2,7 @@ import difflib
 import re
 from typing import Any
 
-from modules.parser import ASTParserModule
+from core.parser.engine import ASTParserModule
 
 
 class AdvisoryRefactoringAgent:

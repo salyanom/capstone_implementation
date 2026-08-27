@@ -3,14 +3,15 @@ from collections.abc import Callable
 from typing import Any
 
 from config_manager import ConfigManager
-from modules.correlation import CorrelationModule
-from modules.explainability import ExplainabilityModule
-from modules.llm_engine import LLMEngine
-from modules.parser import ASTParserModule
-from modules.patch_generation import PatchGenerationModule
-from modules.persistence import PersistenceModule
-from modules.prompt_builder import PromptBuilderModule
-from modules.verification import VerificationModule
+from core.forensics.agents.correlation_agent import CorrelationAgent
+from core.llm.client import LLMClient
+from core.parser.engine import ASTParserModule
+from core.forensics.agents.validation_agent import ValidationAgent
+from core.forensics.agents.categorization_agent import CategorizationAgent
+from core.forensics.agents.advisory_refactoring_agent import AdvisoryRefactoringAgent
+from core.forensics.agents.explainability_agent import ExplainabilityAgent
+from core.persistence.repository import PersistenceRepository
+from core.llm.prompts.verification import build_verification_prompt
 
 
 class SecurityPipeline:
@@ -22,14 +23,14 @@ class SecurityPipeline:
 
     def __init__(self):
         self.config_mgr = ConfigManager.get_instance()
-        self.persistence = PersistenceModule()
+        self.persistence = PersistenceRepository.get_instance()
         self.parser_module = ASTParserModule()
-        self.correlation_module = CorrelationModule()
-        self.llm_engine = LLMEngine()
-        self.verification_module = VerificationModule()
-        self.patch_module = PatchGenerationModule()
-        self.explainability_module = ExplainabilityModule()
-        self.prompt_builder = PromptBuilderModule()
+        self.correlation_agent = CorrelationAgent()
+        self.llm_engine = LLMClient()
+        self.categorization_agent = CategorizationAgent()
+        self.validation_agent = ValidationAgent()
+        self.patch_agent = AdvisoryRefactoringAgent(self.parser_module)
+        self.explainability_agent = ExplainabilityAgent()
 
     def run_scan(
         self,
@@ -65,7 +66,7 @@ class SecurityPipeline:
         stage_callback("correlate", "running", "")
         for fpath, analysis in file_results.items():
             lang = analysis.get("language", "unknown")
-            correlated = self.correlation_module.correlate_file_findings(
+            correlated = self.correlation_agent.correlate_file_findings(
                 fpath, lang, analysis
             )
             analysis["_correlated"] = correlated
@@ -103,23 +104,25 @@ class SecurityPipeline:
                 llm_resp: dict[str, Any] = {}
                 if llm_online:
                     try:
-                        prompt = self.prompt_builder.build_verification_prompt(
+                        prompt = build_verification_prompt(
                             corr, corr.get("rag_context", {}), lang
                         )
                         llm_resp = self.llm_engine.execute_inference(prompt)
                     except Exception as exc:
                         log_callback(f"Inference exception: {exc}", "ERROR")
 
-                verified = self.verification_module.verify_finding(corr, llm_resp)
+                categorization = self.categorization_agent.categorize(corr, llm_resp)
+                verified = self.validation_agent.validate(corr, categorization, llm_resp)
+                
                 if (
                     verified.get("severity") != "Info"
                     and verified.get("confidence", 0) >= 40
                 ):
-                    patch_info = self.patch_module.generate_patch_for_finding(verified)
+                    patch_info = self.patch_agent.generate_patch_for_finding(verified)
                     verified["patch_diff"] = patch_info.get("unified_diff", "")
                     verified["patched_snippet"] = patch_info.get("patched_snippet", "")
                     verified["explanation_json"] = (
-                        self.explainability_module.generate_evidence_explanation(
+                        self.explainability_agent.generate_evidence_explanation(
                             verified
                         )
                     )

@@ -12,7 +12,7 @@ from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
 from config_manager import ConfigManager
-from modules.llm_engine import LLMBackendOfflineError
+from core.llm.client import LLMBackendOfflineError
 
 # ─────────────────────────────────────────────────────────────────────────────
 #  VS Code Dark Design Tokens
